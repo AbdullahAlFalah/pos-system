@@ -5,10 +5,13 @@
 /.react-router/
 /build/
 
+# .md file
+VERCEL_SETUP.md
+
 # Environment Variables
 /.env
 /.env.example
 
 # Script
 .sql
-
+.vercel
