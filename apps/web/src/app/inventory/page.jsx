@@ -1,0 +1,473 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import {
+  Package,
+  Plus,
+  Search,
+  Pencil,
+  Trash2,
+  Menu,
+  ShoppingCart,
+  FileText,
+  X,
+  Loader2,
+} from "lucide-react";
+import { apiClient } from "@/utils/apiClient";
+
+export default function InventoryPage() {
+  const { data: user, loading: userLoading } = useUser();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!userLoading && !user) {
+      navigate("/account/signin");
+    }
+  }, [user, userLoading, navigate]);
+
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [formData, setFormData] = useState({
+    barcode: "",
+    name: "",
+    description: "",
+    price: "",
+    stock_quantity: "",
+    category: "",
+  });
+
+  useEffect(() => {
+    loadProducts();
+  }, [searchTerm]);
+
+  if (userLoading) {
+    return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+  }
+
+  if (!user) {
+    return null; // Will redirect
+  }
+
+  const loadProducts = async () => {
+    try {
+      setLoading(true);
+      const params = searchTerm ? { search: searchTerm } : {};
+      const data = await apiClient.getProducts(params);
+      setProducts(data);
+      setError(null);
+    } catch (err) {
+      console.error("Error loading products:", err);
+      setError("Failed to load products");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    try {
+      if (editingProduct) {
+        await apiClient.updateProduct(editingProduct.id, formData);
+      } else {
+        await apiClient.createProduct(formData);
+      }
+
+      await loadProducts();
+      setShowAddModal(false);
+      setEditingProduct(null);
+      setFormData({
+        barcode: "",
+        name: "",
+        description: "",
+        price: "",
+        stock_quantity: "",
+        category: "",
+      });
+    } catch (err) {
+      console.error("Error saving product:", err);
+      setError(err.message);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!confirm("Are you sure you want to delete this product?")) return;
+
+    try {
+      await apiClient.deleteProduct(id);
+      await loadProducts();
+    } catch (err) {
+      console.error("Error deleting product:", err);
+      setError("Failed to delete product");
+    }
+  };
+
+  const openEditModal = (product) => {
+    setEditingProduct(product);
+    setFormData({
+      barcode: product.barcode,
+      name: product.name,
+      description: product.description || "",
+      price: product.price,
+      stock_quantity: product.stock_quantity,
+      category: product.category || "",
+    });
+    setShowAddModal(true);
+  };
+
+  const closeModal = () => {
+    setShowAddModal(false);
+    setEditingProduct(null);
+    setFormData({
+      barcode: "",
+      name: "",
+      description: "",
+      price: "",
+      stock_quantity: "",
+      category: "",
+    });
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F6F8FA] dark:bg-[#121212] flex">
+      {/* Sidebar */}
+      <div
+        className={`fixed lg:relative inset-y-0 left-0 z-50 bg-white dark:bg-[#1E1E1E] transition-all duration-300 ${sidebarOpen ? "w-64" : "w-16"} flex-shrink-0 border-r border-[#E4E8EE] dark:border-[#333333] ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
+      >
+        <div className="sticky top-0 left-0 right-0 bg-[#0C8657] dark:bg-[#0C8657] h-14 flex items-center justify-between px-4">
+          <h1 className="text-xl font-semibold text-white mb-0">BillPoint</h1>
+        </div>
+
+        <nav className="p-4 space-y-2">
+          <a
+            href="/"
+            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-[#DFF3EA] dark:hover:bg-[#0C8657]/20 hover:text-[#0C8657] dark:hover:text-[#22C55E] rounded-lg transition-colors"
+          >
+            <ShoppingCart size={16} />
+            {sidebarOpen && <span className="font-medium">Checkout</span>}
+          </a>
+
+          <a
+            href="/inventory"
+            className="flex items-center gap-3 px-3 py-2 bg-[#DFF3EA] dark:bg-[#0C8657]/20 text-[#0C8657] dark:text-[#22C55E] rounded-lg"
+          >
+            <Package size={16} />
+            {sidebarOpen && <span className="font-semibold">Inventory</span>}
+          </a>
+
+          <a
+            href="/sales"
+            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-[#DFF3EA] dark:hover:bg-[#0C8657]/20 hover:text-[#0C8657] dark:hover:text-[#22C55E] rounded-lg transition-colors"
+          >
+            <FileText size={16} />
+            {sidebarOpen && <span className="font-medium">Sales History</span>}
+          </a>
+        </nav>
+
+        <div className="p-4">
+          <button
+            onClick={async () => {
+              await fetch('/api/auth/signout', { method: 'POST' });
+              navigate('/account/signin');
+            }}
+            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors w-full text-left"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+            {sidebarOpen && <span className="font-medium">Logout</span>}
+          </button>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Header */}
+        <header className="bg-[#0C8657] dark:bg-[#0C8657] h-14 flex items-center px-4 sm:px-6 text-white sticky top-0 z-30">
+          <button
+            className="lg:hidden hover:bg-white/10 p-1 rounded transition-colors mr-4"
+            onClick={() => setSidebarOpen(true)}
+          >
+            <Menu size={20} />
+          </button>
+          <h2 className="text-lg font-semibold">Inventory Management</h2>
+        </header>
+
+        {/* Content */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          {error && (
+            <div className="mb-4 p-4 bg-[#FEF2F2] dark:bg-[#EF4444]/20 border border-[#FCA5A5] dark:border-[#EF4444]/30 text-[#E95D5D] dark:text-[#EF4444] rounded-lg">
+              {error}
+            </div>
+          )}
+
+          <div className="bg-white dark:bg-[#1E1E1E] rounded-lg border border-[#E4E8EE] dark:border-[#333333] p-6">
+            {/* Header Actions */}
+            <div className="flex flex-col sm:flex-row gap-4 mb-6">
+              <div className="flex-1 relative">
+                <Search
+                  size={18}
+                  className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#9DA5BC] dark:text-[#888888]"
+                />
+                <input
+                  type="text"
+                  placeholder="Search products..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
+                />
+              </div>
+
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="flex items-center justify-center gap-2 px-4 py-2 bg-[#0C8657] dark:bg-[#059669] text-white rounded-lg hover:bg-[#0a6b47] dark:hover:bg-[#047857] active:bg-[#085339] dark:active:bg-[#065f46] transition-colors font-medium"
+              >
+                <Plus size={18} />
+                <span>Add Product</span>
+              </button>
+            </div>
+
+            {/* Products Table */}
+            {loading ? (
+              <div className="flex items-center justify-center py-12">
+                <Loader2
+                  size={48}
+                  className="text-[#0C8657] dark:text-[#22C55E] animate-spin"
+                />
+              </div>
+            ) : products.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12 text-center">
+                <Package
+                  size={48}
+                  className="text-[#9DA5BC] dark:text-[#888888] mb-4"
+                />
+                <h3 className="text-lg font-medium text-[#1F2739] dark:text-[#FFFFFF] mb-2">
+                  No products found
+                </h3>
+                <p className="text-[#5D667E] dark:text-[#B0B0B0] text-sm mb-4">
+                  {searchTerm
+                    ? "Try a different search term"
+                    : "Add your first product to get started"}
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto -mx-6 sm:mx-0">
+                <div className="min-w-[800px] px-6 sm:px-0">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="bg-[#DFF3EA] dark:bg-[#0C8657]/20">
+                        <th className="text-left px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
+                          Barcode
+                        </th>
+                        <th className="text-left px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
+                          Name
+                        </th>
+                        <th className="text-left px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
+                          Category
+                        </th>
+                        <th className="text-right px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
+                          Price
+                        </th>
+                        <th className="text-right px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
+                          Stock
+                        </th>
+                        <th className="w-24"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {products.map((product, index) => (
+                        <tr
+                          key={product.id}
+                          className={
+                            index % 2 === 1
+                              ? "bg-[#F7FAFC] dark:bg-[#262626]"
+                              : "bg-white dark:bg-[#1E1E1E]"
+                          }
+                        >
+                          <td className="px-4 py-4 text-sm text-[#5D667E] dark:text-[#B0B0B0]">
+                            {product.barcode}
+                          </td>
+                          <td className="px-4 py-4">
+                            <div className="text-sm font-medium text-[#1F2739] dark:text-[#FFFFFF]">
+                              {product.name}
+                            </div>
+                            {product.description && (
+                              <div className="text-xs text-[#9DA5BC] dark:text-[#888888] mt-1">
+                                {product.description}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-4 text-sm text-[#5D667E] dark:text-[#B0B0B0]">
+                            {product.category || "-"}
+                          </td>
+                          <td className="px-4 py-4 text-sm font-medium text-[#1F2739] dark:text-[#FFFFFF] text-right">
+                            ${parseFloat(product.price).toFixed(2)}
+                          </td>
+                          <td className="px-4 py-4 text-sm text-[#1F2739] dark:text-[#FFFFFF] text-right">
+                            {product.stock_quantity}
+                          </td>
+                          <td className="px-4 py-4">
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => openEditModal(product)}
+                                className="p-2 bg-[#E9F6F1] dark:bg-[#0C8657]/20 border border-[#84D3A8] dark:border-[#22C55E]/30 text-[#0C8657] dark:text-[#22C55E] rounded-lg hover:bg-[#84D3A8] dark:hover:bg-[#22C55E] hover:text-white transition-colors"
+                              >
+                                <Pencil size={14} />
+                              </button>
+                              <button
+                                onClick={() => handleDelete(product.id)}
+                                className="p-2 bg-[#FEF2F2] dark:bg-[#EF4444]/20 border border-[#FCA5A5] dark:border-[#EF4444]/30 text-[#E95D5D] dark:text-[#EF4444] rounded-lg hover:bg-[#FCA5A5] dark:hover:bg-[#EF4444] hover:text-white transition-colors"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
+
+      {/* Add/Edit Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1E1E1E] rounded-lg border border-[#E4E8EE] dark:border-[#333333] p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-xl font-semibold text-[#1F2739] dark:text-[#FFFFFF]">
+                {editingProduct ? "Edit Product" : "Add New Product"}
+              </h3>
+              <button
+                onClick={closeModal}
+                className="p-1 text-[#9DA5BC] dark:text-[#888888] hover:text-[#1F2739] dark:hover:text-[#FFFFFF] transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-[#5D667E] dark:text-[#B0B0B0] mb-2">
+                  Barcode *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formData.barcode}
+                  onChange={(e) =>
+                    setFormData({ ...formData, barcode: e.target.value })
+                  }
+                  className="w-full px-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-[#5D667E] dark:text-[#B0B0B0] mb-2">
+                  Product Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formData.name}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
+                  className="w-full px-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-[#5D667E] dark:text-[#B0B0B0] mb-2">
+                  Description
+                </label>
+                <textarea
+                  value={formData.description}
+                  onChange={(e) =>
+                    setFormData({ ...formData, description: e.target.value })
+                  }
+                  rows={3}
+                  className="w-full px-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-[#5D667E] dark:text-[#B0B0B0] mb-2">
+                    Price *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    value={formData.price}
+                    onChange={(e) =>
+                      setFormData({ ...formData, price: e.target.value })
+                    }
+                    className="w-full px-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-[#5D667E] dark:text-[#B0B0B0] mb-2">
+                    Stock Quantity *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    value={formData.stock_quantity}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        stock_quantity: e.target.value,
+                      })
+                    }
+                    className="w-full px-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-[#5D667E] dark:text-[#B0B0B0] mb-2">
+                  Category
+                </label>
+                <input
+                  type="text"
+                  value={formData.category}
+                  onChange={(e) =>
+                    setFormData({ ...formData, category: e.target.value })
+                  }
+                  className="w-full px-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  className="flex-1 px-4 py-2 border border-[#E4E8EE] dark:border-[#333333] text-[#5D667E] dark:text-[#B0B0B0] rounded-lg hover:bg-[#F7FAFC] dark:hover:bg-[#262626] transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 px-4 py-2 bg-[#0C8657] dark:bg-[#059669] text-white rounded-lg hover:bg-[#0a6b47] dark:hover:bg-[#047857] active:bg-[#085339] dark:active:bg-[#065f46] transition-colors font-medium"
+                >
+                  {editingProduct ? "Update" : "Add"} Product
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,273 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import {
+  FileText,
+  Menu,
+  ShoppingCart,
+  Package,
+  Loader2,
+  Calendar,
+  DollarSign,
+  ShoppingBag,
+} from "lucide-react";
+import { apiClient } from "@/utils/apiClient";
+
+export default function SalesPage() {
+  const { data: user, loading: userLoading } = useUser();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!userLoading && !user) {
+      navigate("/account/signin");
+    }
+  }, [user, userLoading, navigate]);
+
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sales, setSales] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [expandedSale, setExpandedSale] = useState(null);
+
+  useEffect(() => {
+    loadSales();
+  }, []);
+
+  if (userLoading) {
+    return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+  }
+
+  if (!user) {
+    return null; // Will redirect
+  }
+
+  const loadSales = async () => {
+    try {
+      setLoading(true);
+      const data = await apiClient.getSales();
+      setSales(data);
+      setError(null);
+    } catch (err) {
+      console.error("Error loading sales:", err);
+      setError("Failed to load sales history");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
+    return date.toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+  };
+
+  const toggleSaleDetails = (saleId) => {
+    setExpandedSale(expandedSale === saleId ? null : saleId);
+  };
+
+  const calculateTotalItems = (items) => {
+    if (!items || items.length === 0) return 0;
+    return items.reduce((sum, item) => sum + (item.quantity || 0), 0);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F6F8FA] dark:bg-[#121212] flex">
+      {/* Sidebar */}
+      <div
+        className={`fixed lg:relative inset-y-0 left-0 z-50 bg-white dark:bg-[#1E1E1E] transition-all duration-300 ${sidebarOpen ? "w-64" : "w-16"} flex-shrink-0 border-r border-[#E4E8EE] dark:border-[#333333] ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
+      >
+        <div className="sticky top-0 left-0 right-0 bg-[#0C8657] dark:bg-[#0C8657] h-14 flex items-center justify-between px-4">
+          <h1 className="text-xl font-semibold text-white mb-0">BillPoint</h1>
+        </div>
+
+        <nav className="p-4 space-y-2">
+          <a
+            href="/"
+            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-[#DFF3EA] dark:hover:bg-[#0C8657]/20 hover:text-[#0C8657] dark:hover:text-[#22C55E] rounded-lg transition-colors"
+          >
+            <ShoppingCart size={16} />
+            {sidebarOpen && <span className="font-medium">Checkout</span>}
+          </a>
+
+          <a
+            href="/inventory"
+            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-[#DFF3EA] dark:hover:bg-[#0C8657]/20 hover:text-[#0C8657] dark:hover:text-[#22C55E] rounded-lg transition-colors"
+          >
+            <Package size={16} />
+            {sidebarOpen && <span className="font-medium">Inventory</span>}
+          </a>
+
+          <a
+            href="/sales"
+            className="flex items-center gap-3 px-3 py-2 bg-[#DFF3EA] dark:bg-[#0C8657]/20 text-[#0C8657] dark:text-[#22C55E] rounded-lg"
+          >
+            <FileText size={16} />
+            {sidebarOpen && (
+              <span className="font-semibold">Sales History</span>
+            )}
+          </a>
+        </nav>
+
+        <div className="p-4">
+          <button
+            onClick={async () => {
+              await fetch('/api/auth/signout', { method: 'POST' });
+              navigate('/account/signin');
+            }}
+            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors w-full text-left"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+            {sidebarOpen && <span className="font-medium">Logout</span>}
+          </button>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Header */}
+        <header className="bg-[#0C8657] dark:bg-[#0C8657] h-14 flex items-center px-4 sm:px-6 text-white sticky top-0 z-30">
+          <button
+            className="lg:hidden hover:bg-white/10 p-1 rounded transition-colors mr-4"
+            onClick={() => setSidebarOpen(true)}
+          >
+            <Menu size={20} />
+          </button>
+          <h2 className="text-lg font-semibold">Sales History</h2>
+        </header>
+
+        {/* Content */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          {error && (
+            <div className="mb-4 p-4 bg-[#FEF2F2] dark:bg-[#EF4444]/20 border border-[#FCA5A5] dark:border-[#EF4444]/30 text-[#E95D5D] dark:text-[#EF4444] rounded-lg">
+              {error}
+            </div>
+          )}
+
+          <div className="bg-white dark:bg-[#1E1E1E] rounded-lg border border-[#E4E8EE] dark:border-[#333333] p-6">
+            <h3 className="text-lg font-semibold text-[#1F2739] dark:text-[#FFFFFF] mb-6">
+              Recent Transactions
+            </h3>
+
+            {loading ? (
+              <div className="flex items-center justify-center py-12">
+                <Loader2
+                  size={48}
+                  className="text-[#0C8657] dark:text-[#22C55E] animate-spin"
+                />
+              </div>
+            ) : sales.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12 text-center">
+                <ShoppingBag
+                  size={48}
+                  className="text-[#9DA5BC] dark:text-[#888888] mb-4"
+                />
+                <h4 className="text-lg font-medium text-[#1F2739] dark:text-[#FFFFFF] mb-2">
+                  No sales yet
+                </h4>
+                <p className="text-[#5D667E] dark:text-[#B0B0B0] text-sm">
+                  Complete your first transaction to see it here
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {sales.map((sale, index) => (
+                  <div
+                    key={sale.id}
+                    className="border border-[#E4E8EE] dark:border-[#333333] rounded-lg overflow-hidden"
+                  >
+                    {/* Sale Summary */}
+                    <div
+                      onClick={() => toggleSaleDetails(sale.id)}
+                      className="p-4 bg-white dark:bg-[#1E1E1E] hover:bg-[#F7FAFC] dark:hover:bg-[#262626] cursor-pointer transition-colors"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-2">
+                            <span className="text-sm font-semibold text-[#1F2739] dark:text-[#FFFFFF]">
+                              Sale #{sale.id}
+                            </span>
+                            <span
+                              className={`px-2 py-1 text-xs font-medium rounded ${
+                                sale.payment_method === "cash"
+                                  ? "bg-[#E9F6F1] dark:bg-[#0C8657]/20 text-[#0C8657] dark:text-[#22C55E]"
+                                  : "bg-[#EFF6FF] dark:bg-[#3B82F6]/20 text-[#3B82F6] dark:text-[#60A5FA]"
+                              }`}
+                            >
+                              {sale.payment_method === "cash" ? "Cash" : "Card"}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-4 text-xs text-[#5D667E] dark:text-[#B0B0B0]">
+                            <span className="flex items-center gap-1">
+                              <Calendar size={12} />
+                              {formatDate(sale.created_at)}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Package size={12} />
+                              {calculateTotalItems(sale.items)} items
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="text-right">
+                          <div className="text-2xl font-bold text-[#0C8657] dark:text-[#22C55E]">
+                            ${parseFloat(sale.total_amount).toFixed(2)}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Sale Details (Expandable) */}
+                    {expandedSale === sale.id &&
+                      sale.items &&
+                      sale.items.length > 0 && (
+                        <div className="border-t border-[#E4E8EE] dark:border-[#333333] bg-[#F7FAFC] dark:bg-[#262626] p-4">
+                          <h5 className="text-sm font-semibold text-[#1F2739] dark:text-[#FFFFFF] mb-3">
+                            Items Purchased
+                          </h5>
+                          <div className="space-y-2">
+                            {sale.items.map(
+                              (item, itemIndex) =>
+                                item && (
+                                  <div
+                                    key={itemIndex}
+                                    className="flex justify-between items-center text-sm"
+                                  >
+                                    <div className="flex-1">
+                                      <span className="text-[#1F2739] dark:text-[#FFFFFF] font-medium">
+                                        {item.product_name || "Unknown Product"}
+                                      </span>
+                                      <span className="text-[#5D667E] dark:text-[#B0B0B0] ml-2">
+                                        × {item.quantity}
+                                      </span>
+                                    </div>
+                                    <div className="text-[#1F2739] dark:text-[#FFFFFF] font-medium">
+                                      $
+                                      {(
+                                        parseFloat(item.price_at_sale) *
+                                        parseInt(item.quantity)
+                                      ).toFixed(2)}
+                                    </div>
+                                  </div>
+                                ),
+                            )}
+                          </div>
+                        </div>
+                      )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
