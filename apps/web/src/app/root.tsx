@@ -22,26 +22,10 @@ import {
 import './global.css';
 
 import { toPng } from 'html-to-image';
-import fetch from '@/__create/fetch';
-// @ts-ignore
-import { SessionProvider } from '@auth/create/react';
 import { useNavigate } from 'react-router';
-import { serializeError } from 'serialize-error';
 import { Toaster } from 'sonner';
-// @ts-ignore
-import { LoadFonts } from 'virtual:load-fonts.jsx';
-import { HotReloadIndicator } from '../__create/HotReload';
-import { useSandboxStore } from '../__create/hmr-sandbox-store';
-import type { Route } from './+types/root';
-import { useDevServerHeartbeat } from '../__create/useDevServerHeartbeat';
 
 export const links = () => [];
-
-if (globalThis.window && globalThis.window !== undefined) {
-  globalThis.window.fetch = fetch;
-}
-
-const LoadFontsSSR = import.meta.env.SSR ? LoadFonts : null;
 if (import.meta.hot) {
   import.meta.hot.on('update-font-links', (urls: string[]) => {
     // remove old font links
@@ -96,16 +80,16 @@ function SharedErrorBoundary({
   );
 }
 
-/**
- * NOTE: we have a shared error boundary for the app, but then we also expose
- * this in case something goes wrong outside of the normal user's app flow.
- * React-router will mount this one
- */
-export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+type RouteErrorBoundaryProps = {
+  error?: unknown;
+  params?: Record<string, string>;
+};
+
+export function ErrorBoundary({ error }: RouteErrorBoundaryProps) {
   return <SharedErrorBoundary isOpen={true} />;
 }
 
-function InternalErrorBoundary({ error: errorArg }: Route.ErrorBoundaryProps) {
+function InternalErrorBoundary({ error: errorArg }: RouteErrorBoundaryProps) {
   const routeError = useRouteError();
   const asyncError = useAsyncError();
   const error = errorArg ?? asyncError ?? routeError;
@@ -134,7 +118,7 @@ function InternalErrorBoundary({ error: errorArg }: Route.ErrorBoundaryProps) {
         window.parent.postMessage(
           {
             type: 'sandbox:web:fix',
-            error: serializeError(error),
+            error: JSON.stringify(error),
           },
           '*'
         );
@@ -147,7 +131,7 @@ function InternalErrorBoundary({ error: errorArg }: Route.ErrorBoundaryProps) {
   const { buttonProps: copyButtonProps } = useButton(
     {
       onPress: useCallback(() => {
-        navigator.clipboard.writeText(JSON.stringify(serializeError(error)));
+        navigator.clipboard.writeText(JSON.stringify(error));
       }, [error]),
     },
     useRef<HTMLButtonElement>(null)
@@ -282,179 +266,7 @@ export function useHmrConnection(): boolean {
 }
 
 const healthyResponseType = 'sandbox:web:healthcheck:response';
-const useHandshakeParent = () => {
-  const isHmrConnected = useHmrConnection();
-  useEffect(() => {
-    const healthyResponse = {
-      type: healthyResponseType,
-      healthy: isHmrConnected,
-    };
-    const handleMessage = (event: MessageEvent) => {
-      if (event.data.type === 'sandbox:web:healthcheck') {
-        window.parent.postMessage(healthyResponse, '*');
-      }
-    };
-    window.addEventListener('message', handleMessage);
-    // Immediately respond to the parent window with a healthy response in
-    // case we missed the healthcheck message
-    window.parent.postMessage(healthyResponse, '*');
-    return () => {
-      window.removeEventListener('message', handleMessage);
-    };
-  }, [isHmrConnected]);
-};
-
-const useCodeGen = () => {
-  const { startCodeGen, setCodeGenGenerating, completeCodeGen, errorCodeGen, stopCodeGen } =
-    useSandboxStore();
-
-  useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      const { type } = event.data;
-
-      switch (type) {
-        case 'sandbox:web:codegen:started':
-          startCodeGen();
-          break;
-        case 'sandbox:web:codegen:generating':
-          setCodeGenGenerating();
-          break;
-        case 'sandbox:web:codegen:complete':
-          completeCodeGen();
-          break;
-        case 'sandbox:web:codegen:error':
-          errorCodeGen();
-          break;
-        case 'sandbox:web:codegen:stopped':
-          stopCodeGen();
-          break;
-      }
-    };
-    window.addEventListener('message', handleMessage);
-    return () => {
-      window.removeEventListener('message', handleMessage);
-    };
-  }, [startCodeGen, setCodeGenGenerating, completeCodeGen, errorCodeGen, stopCodeGen]);
-};
-
-const useRefresh = () => {
-  useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      if (event.data.type === 'sandbox:web:refresh:request') {
-        setTimeout(() => {
-          window.location.reload();
-        }, 1000);
-        window.parent.postMessage({ type: 'sandbox:web:refresh:complete' }, '*');
-      }
-    };
-    window.addEventListener('message', handleMessage);
-    return () => {
-      window.removeEventListener('message', handleMessage);
-    };
-  }, []);
-};
-
-const waitForScreenshotReady = async () => {
-  const images = Array.from(document.images);
-
-  await Promise.all([
-    // make sure custom fonts are loaded
-    'fonts' in document ? document.fonts.ready : Promise.resolve(),
-    ...images.map(
-      (img) =>
-        new Promise((resolve) => {
-          img.crossOrigin = 'anonymous';
-          if (img.complete) {
-            resolve(true);
-            return;
-          }
-          img.onload = () => resolve(true);
-          img.onerror = () => resolve(true);
-        })
-    ),
-  ]);
-
-  // small buffer to ensure rendering is stable
-  await new Promise((resolve) => setTimeout(resolve, 250));
-};
-
-export const useHandleScreenshotRequest = () => {
-  useEffect(() => {
-    const handleMessage = async (event: MessageEvent) => {
-      if (event.data.type === 'sandbox:web:screenshot:request') {
-        try {
-          await waitForScreenshotReady();
-
-          const width = window.innerWidth;
-          const aspectRatio = 16 / 9;
-          const height = Math.floor(width / aspectRatio);
-
-          // html-to-image already handles CORS, fonts, and CSS inlining
-          const dataUrl = await toPng(document.body, {
-            cacheBust: true,
-            skipFonts: false,
-            width,
-            height,
-            style: {
-              // force snapshot sizing
-              width: `${width}px`,
-              height: `${height}px`,
-              margin: '0',
-            },
-          });
-
-          window.parent.postMessage({ type: 'sandbox:web:screenshot:response', dataUrl }, '*');
-        } catch (error) {
-          window.parent.postMessage(
-            {
-              type: 'sandbox:web:screenshot:error',
-              error: error instanceof Error ? error.message : String(error),
-            },
-            '*'
-          );
-        }
-      }
-    };
-
-    window.addEventListener('message', handleMessage);
-    return () => {
-      window.removeEventListener('message', handleMessage);
-    };
-  }, []);
-};
 export function Layout({ children }: { children: ReactNode }) {
-  useHandshakeParent();
-  useCodeGen();
-  useRefresh();
-  useHandleScreenshotRequest();
-  useDevServerHeartbeat();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const pathname = location?.pathname;
-  useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      if (event.data.type === 'sandbox:navigation') {
-        navigate(event.data.pathname);
-      }
-    };
-    window.addEventListener('message', handleMessage);
-    window.parent.postMessage({ type: 'sandbox:web:ready' }, '*');
-    return () => {
-      window.removeEventListener('message', handleMessage);
-    };
-  }, [navigate]);
-
-  useEffect(() => {
-    if (pathname) {
-      window.parent.postMessage(
-        {
-          type: 'sandbox:web:navigation',
-          pathname,
-        },
-        '*'
-      );
-    }
-  }, [pathname]);
   return (
     <html lang="en">
       <head>
@@ -462,17 +274,12 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <Meta />
         <Links />
-        <script type="module" src="/src/__create/dev-error-overlay.js"></script>
-        <link rel="icon" href="/src/__create/favicon.png" />
-        {LoadFontsSSR ? <LoadFontsSSR /> : null}
       </head>
       <body>
-        <ClientOnly loader={() => children} />
-        <HotReloadIndicator />
+        {children}
         <Toaster position="bottom-right" />
         <ScrollRestoration />
         <Scripts />
-        <script src="https://kit.fontawesome.com/2c15cc0cc7.js" crossOrigin="anonymous" async />
       </body>
     </html>
   );
@@ -480,8 +287,6 @@ export function Layout({ children }: { children: ReactNode }) {
 
 export default function App() {
   return (
-    <SessionProvider>
-      <Outlet />
-    </SessionProvider>
+    <Outlet />
   );
 }
