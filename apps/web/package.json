@@ -3,6 +3,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"build": "react-router build",
 		"dev": "react-router dev",
 		"typecheck": "react-router typegen && tsc --noEmit"
 	},
@@ -37,6 +38,7 @@
 		"lucide-react": "0.358.0",
 		"motion": "^12.7.4",
 		"mysql2": "^3.6.5",
+		"@neondatabase/serverless": "^0.9.5",
 		"papaparse": "^5.5.2",
 		"pdfjs-dist": "3.11.174",
 		"react": "^18.2.0",
