@@ -91,6 +91,10 @@ const authenticateUser = async (req, res, next) => {
   }
 };
 
+app.get("/", (req, res) => {
+  res.status(200).json({ status: "Backend is running; Great!!!" });
+});
+
 // Auth routes
 app.get('/api/auth/token', async (req, res) => {
   try {
