@@ -3,6 +3,8 @@
 import { useIdleTimer } from 'react-idle-timer';
 
 export function useDevServerHeartbeat() {
+  if (process.env.NODE_ENV !== 'development') return;
+
   useIdleTimer({
     throttle: 60_000 * 3,
     timeout: 60_000,
