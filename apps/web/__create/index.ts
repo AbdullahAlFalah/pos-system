@@ -17,7 +17,6 @@ import ws from 'ws';
 import NeonAdapter from './adapter';
 import { getHTMLForErrorPage } from './get-html-for-error-page';
 import { isAuthAction } from './is-auth-action';
-import { API_BASENAME, api } from './route-builder';
 neonConfig.webSocketConstructor = ws;
 
 const als = new AsyncLocalStorage<{ requestId: string }>();
@@ -89,6 +88,7 @@ if (process.env.AUTH_SECRET) {
     '*',
     initAuthConfig((c) => ({
       secret: c.env.AUTH_SECRET,
+      adapter,
       pages: {
         signIn: '/account/signin',
         signOut: '/account/logout',
@@ -249,7 +249,6 @@ app.use('/api/auth/*', async (c, next) => {
   }
   return next();
 });
-app.route(API_BASENAME, api);
 
 export default await createHonoServer({
   app,
