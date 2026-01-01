@@ -3,7 +3,6 @@
   "outputDirectory": "dist",
   "installCommand": "npm ci",
   "framework": null,
-  "nodeVersion": "22",
   "rewrites": [
     {
       "source": "/(.*)",
