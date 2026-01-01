@@ -11,6 +11,7 @@ VERCEL_SETUP.md
 # Environment Variables
 /.env
 /.env.example
+.env*.local
 
 # Script
 .sql
