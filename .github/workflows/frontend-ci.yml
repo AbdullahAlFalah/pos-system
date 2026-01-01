@@ -17,28 +17,28 @@ jobs:
         working-directory: apps/web
 
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '22'
-        cache: 'npm'
-        cache-dependency-path: apps/web/package-lock.json
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: apps/web/package-lock.json
 
-    - name: Install dependencies
-      run: |
-        rm -f package-lock.json
-        npm install
+      - name: Install dependencies
+        run: |
+          rm -f package-lock.json
+          npm install
 
-    - name: Run linting
-      run: npm run lint || echo "No lint script found"
+      - name: Run linting
+        run: npm run lint || echo "No lint script found"
 
-    - name: Run tests
-      run: npm test -- --watchAll=false || echo "No tests found"
+      - name: Run tests
+        run: npm test -- --watchAll=false || echo "No tests found"
 
-    - name: Build application
-      run: npm run build
+      - name: Build application
+        run: npm run build
 
   deploy-frontend:
     needs: test-frontend
@@ -50,27 +50,34 @@ jobs:
         working-directory: apps/web
 
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '22'
-        cache: 'npm'
-        cache-dependency-path: apps/web/package-lock.json
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: apps/web/package-lock.json
 
-    - name: Install dependencies
-      run: |
-        rm -f package-lock.json
-        npm install
+      - name: Install dependencies
+        run: |
+          rm -f package-lock.json
+          npm install
 
-    - name: Build application
-      run: npm run build
+      - name: Build application
+        run: npm run build
 
-    - name: Deploy to Vercel
-      env:
-        VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-        VERCEL_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
-      run: |
-        npx vercel --prod --yes
+      # ✅ Sanity check for Vercel token
+      - name: Verify Vercel token
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          npx vercel whoami --token $VERCEL_TOKEN
+
+      - name: Deploy to Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
+        run: |
+          npx vercel --prod --yes --token $VERCEL_TOKEN --confirm
