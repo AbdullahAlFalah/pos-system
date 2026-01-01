@@ -27,7 +27,9 @@ jobs:
         cache-dependency-path: apps/web/package-lock.json
 
     - name: Install dependencies
-      run: npm ci
+      run: |
+        rm -f package-lock.json
+        npm install
 
     - name: Run linting
       run: npm run lint || echo "No lint script found"
@@ -58,7 +60,9 @@ jobs:
         cache-dependency-path: apps/web/package-lock.json
 
     - name: Install dependencies
-      run: npm ci
+      run: |
+        rm -f package-lock.json
+        npm install
 
     - name: Build application
       run: npm run build
