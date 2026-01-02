@@ -9,68 +9,59 @@ on:
     paths: [ 'apps/web/**' ]
 
 jobs:
-  test-frontend:
+  build-and-deploy:
     runs-on: ubuntu-latest
 
-    defaults:
-      run:
-        working-directory: apps/web
-
     steps:
+      # 1️⃣ Checkout repo
       - uses: actions/checkout@v4
 
+      # 2️⃣ Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '18'             # ✅ Stable version
           cache: 'npm'
           cache-dependency-path: apps/web/package-lock.json
 
-      - name: Run linting
-        run: npm run lint || echo "No lint script found"
-
-      - name: Run tests
-        run: npm test -- --watchAll=false || echo "No tests found"
-
-      - name: Build application
-        run: npm run build
-
-  deploy-frontend:
-    needs: test-frontend
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-
-    defaults:
-      run:
-        working-directory: apps/web
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: apps/web/package-lock.json
-
+      # 3️⃣ Install dependencies
       - name: Install dependencies
-        run: npm ci
+        run: |
+          cd apps/web
+          npm ci                         # ✅ reproducible install, Vite included
 
+      # 4️⃣ Run linting (optional)
+      - name: Run linting
+        run: |
+          cd apps/web
+          npm run lint || echo "No lint script found"
+
+      # 5️⃣ Run tests (optional)
+      - name: Run tests
+        run: |
+          cd apps/web
+          npm test -- --watchAll=false || echo "No tests found"
+
+      # 6️⃣ Build frontend
       - name: Build frontend
-        run: npm run build
+        run: |
+          cd apps/web
+          npm run build                  # ✅ Vite builds dist/
 
-      # ✅ Sanity check for Vercel token
+      # 7️⃣ Verify Vercel token
       - name: Verify Vercel token
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
+          cd apps/web
           npx vercel whoami --token $VERCEL_TOKEN
 
+      # 8️⃣ Deploy prebuilt build to Vercel
       - name: Deploy to Vercel
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
         run: |
-          npx vercel --prod --token $VERCEL_TOKEN --yes
+          cd apps/web
+          npx vercel --prebuilt --prod --yes --token $VERCEL_TOKEN
