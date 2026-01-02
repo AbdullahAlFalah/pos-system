@@ -64,4 +64,4 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
         run: |
           cd apps/web
-          npx vercel --prebuilt --prod --yes --token $VERCEL_TOKEN
+          npx vercel --prod --yes --token $VERCEL_TOKEN
