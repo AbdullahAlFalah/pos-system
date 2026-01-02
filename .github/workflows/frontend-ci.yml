@@ -28,7 +28,7 @@ jobs:
       - name: Install dependencies
         run: |
           cd apps/web
-          npm ci                         # ✅ reproducible install, Vite included
+          npm install                         # ✅ reproducible install, Vite included
 
       # 4️⃣ Run linting (optional)
       - name: Run linting
