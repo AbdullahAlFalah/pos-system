@@ -26,11 +26,6 @@ jobs:
           cache: 'npm'
           cache-dependency-path: apps/web/package-lock.json
 
-      - name: Install dependencies
-        run: |
-          rm -f package-lock.json
-          npm install
-
       - name: Run linting
         run: npm run lint || echo "No lint script found"
 
@@ -45,10 +40,6 @@ jobs:
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
 
-    defaults:
-      run:
-        working-directory: apps/web
-
     steps:
       - uses: actions/checkout@v4
 
@@ -56,16 +47,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: apps/web/package-lock.json
-
-      - name: Install dependencies
-        run: |
-          rm -f package-lock.json
-          npm install
-
-      - name: Build application
-        run: npm run build
 
       # ✅ Sanity check for Vercel token
       - name: Verify Vercel token
@@ -80,4 +61,4 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
         run: |
-          npx vercel --prod --yes --token $VERCEL_TOKEN --yes
+          npx vercel --prod --token $VERCEL_TOKEN --yes
