@@ -4,6 +4,7 @@ import routes from './routes';
 
 export async function handleRequest(request: Request) {
   const url = new URL(request.url);
+  const { dataRoutes } = createStaticRouter(routes, url.pathname + url.search);
   const router = createStaticRouter(routes, url.pathname + url.search);
 
   const html = renderToString(
@@ -19,6 +20,7 @@ export async function handleRequest(request: Request) {
 </head>
 <body>
   <div id="root">${html}</div>
+  <script>window.__staticRouterHydrationData = ${JSON.stringify(dataRoutes)};</script>
   <script type="module" src="/src/entry.client.tsx"></script>
 </body>
 </html>`, {
