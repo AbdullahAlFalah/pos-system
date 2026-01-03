@@ -1,11 +1,6 @@
 import {
-  Links,
-  Meta,
   Outlet,
-  Scripts,
-  ScrollRestoration,
   useAsyncError,
-  useLocation,
   useRouteError,
 } from 'react-router';
 
@@ -16,14 +11,9 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type FC,
   Component,
 } from 'react';
 import './global.css';
-
-import { toPng } from 'html-to-image';
-import { useNavigate } from 'react-router';
-import { Toaster } from 'sonner';
 
 export const links = () => [];
 if (import.meta.hot) {
@@ -267,14 +257,7 @@ export function useHmrConnection(): boolean {
 
 const healthyResponseType = 'sandbox:web:healthcheck:response';
 export function Layout() {
-  return (
-    <>
-      <Outlet />
-      <Toaster position="bottom-right" />
-      <ScrollRestoration />
-      <Scripts />
-    </>
-  );
+  return <Outlet />;
 }
 
 export default function App() {
