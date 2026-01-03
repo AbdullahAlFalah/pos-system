@@ -1,13 +1,13 @@
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { hydrateRoot } from 'react-dom/client';
+import { createBrowserRouter } from 'react-router';
+import { HydratedRouter } from 'react-router/dom';
 import routes from './app/routes';
 
 const router = createBrowserRouter(routes);
 
-const root = createRoot(document.getElementById('root')!);
-root.render(
+hydrateRoot(document.getElementById('root')!, 
   <StrictMode>
-    <RouterProvider router={router} />
+    <HydratedRouter router={router} />
   </StrictMode>
 );

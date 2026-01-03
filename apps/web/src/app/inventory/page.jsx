@@ -13,7 +13,9 @@ import {
   X,
   Loader2,
 } from "lucide-react";
+import { useNavigate } from "react-router";
 import { apiClient } from "@/utils/apiClient";
+import { useUser } from "@/utils/useUser";
 
 export default function InventoryPage() {
   const { data: user, loading: userLoading } = useUser();
