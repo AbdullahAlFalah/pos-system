@@ -266,7 +266,7 @@ export function useHmrConnection(): boolean {
 }
 
 const healthyResponseType = 'sandbox:web:healthcheck:response';
-export function Layout({ children }: { children: ReactNode }) {
+export function Layout() {
   return (
     <html lang="en">
       <head>
@@ -276,7 +276,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <Links />
       </head>
       <body>
-        {children}
+        <Outlet />
         <Toaster position="bottom-right" />
         <ScrollRestoration />
         <Scripts />
