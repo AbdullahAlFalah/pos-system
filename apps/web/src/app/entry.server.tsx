@@ -1,14 +1,26 @@
 import { renderToString } from 'react-dom/server';
-import { createStaticRouter, StaticRouterProvider } from 'react-router/server';
+import { createStaticHandler, createStaticRouter, StaticRouterProvider } from 'react-router';
 import routes from './routes';
 
 export async function handleRequest(request: Request) {
   const url = new URL(request.url);
-  const { dataRoutes } = createStaticRouter(routes, url.pathname + url.search);
-  const router = createStaticRouter(routes, url.pathname + url.search);
+
+  // Create static handler
+  const { query, dataRoutes } = createStaticHandler(routes);
+
+  // Get context from query
+  const context = await query(request);
+  
+  // Handle redirects
+  if (context instanceof Response) {
+    return context;
+  }
+
+  // Create static router
+  const router = createStaticRouter(dataRoutes, context);
 
   const html = renderToString(
-    <StaticRouterProvider router={router} />
+    <StaticRouterProvider router={router} context={context} />
   );
 
   return new Response(`<!DOCTYPE html>
@@ -20,7 +32,6 @@ export async function handleRequest(request: Request) {
 </head>
 <body>
   <div id="root">${html}</div>
-  <script>window.__staticRouterHydrationData = ${JSON.stringify(dataRoutes)};</script>
   <script type="module" src="/src/entry.client.tsx"></script>
 </body>
 </html>`, {
