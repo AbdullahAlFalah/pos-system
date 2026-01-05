@@ -1,5 +1,5 @@
 // Backend API base URL - change this to your deployed backend URL
-const API_BASE_URL = process.env.EXPRESS_PUBLIC_API_URL || 'http://localhost:3001';
+const API_BASE_URL = process.env.EXPRESS_PUBLIC_API_URL;
 
 class ApiClient {
   constructor() {

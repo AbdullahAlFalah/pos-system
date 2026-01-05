@@ -42,7 +42,7 @@ try {
 // Middleware
 app.use(helmet());
 app.use(cors({
-  origin: process.env.CORS_ORIGINS?.split(',') || ['http://localhost:4000'],
+  origin: process.env.CORS_ORIGINS?.split(','),
   credentials: true
 }));
 
