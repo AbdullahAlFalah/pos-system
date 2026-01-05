@@ -3,16 +3,16 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
-import { getToken } from '@auth/core/jwt';
 import mysql from 'mysql2/promise';
 import argon2 from 'argon2';
 import { serializeError } from 'serialize-error';
+import crypto from 'crypto';
 
 // Load environment variables
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT;
+const PORT = process.env.PORT || 3001;
 
 // Database connection
 const dbConfig = {
@@ -41,15 +41,22 @@ try {
 
 // Middleware
 app.use(helmet());
+
+// FIXED: Better CORS configuration
 app.use(cors({
-  origin: process.env.CORS_ORIGINS?.split(','),
-  credentials: true
+  origin: [
+    'https://web-nine-lovat-33.vercel.app', // My deployed frontend
+    ...(process.env.CORS_ORIGINS?.split(',').filter(Boolean) || [])
+  ],
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
 // Rate limiting
 const limiter = rateLimit({
   windowMs: 10 * 60 * 1000, // 10 minutes
-  max: 100, // limit each IP to 100 requests per windowMs
+  max: 100,
   message: 'Too many requests from this IP, please try again later.'
 });
 app.use('/api/', limiter);
@@ -58,32 +65,39 @@ app.use('/api/', limiter);
 app.use(express.json({ limit: '4.5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '4.5mb' }));
 
-// Auth middleware
+// FIXED: Auth middleware - accepts token from Authorization header
 const authenticateUser = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
-    const token = authHeader?.replace('Bearer ', '') || req.cookies?.['next-auth.session-token'];
+    const token = authHeader?.replace('Bearer ', '');
 
     if (!token) {
       return res.status(401).json({ error: 'No token provided' });
     }
 
-    const decoded = await getToken({
-      req: { headers: { authorization: `Bearer ${token}` } },
-      secret: process.env.AUTH_SECRET,
-      secureCookie: process.env.AUTH_URL?.startsWith('https'),
-    });
+    // Verify token by checking sessions table
+    const [sessions] = await db.execute(
+      'SELECT * FROM sessions WHERE sessionToken = ? AND expires > NOW()',
+      [token]
+    );
 
-    if (!decoded?.sub) {
-      return res.status(401).json({ error: 'Invalid token' });
+    if (sessions.length === 0) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
     }
 
-    req.user = {
-      id: decoded.sub,
-      email: decoded.email,
-      name: decoded.name,
-    };
+    const session = sessions[0];
+    
+    // Get user data
+    const [users] = await db.execute(
+      'SELECT id, email, name FROM users WHERE id = ?',
+      [session.userId]
+    );
 
+    if (users.length === 0) {
+      return res.status(401).json({ error: 'User not found' });
+    }
+
+    req.user = users[0];
     next();
   } catch (error) {
     console.error('Auth middleware error:', error);
@@ -95,25 +109,15 @@ app.get("/", (req, res) => {
   res.status(200).json({ status: "Backend is running; Great!!!" });
 });
 
-// Auth routes
-app.get('/api/auth/token', async (req, res) => {
+// FIXED: Auth token validation endpoint
+app.get('/api/auth/token', authenticateUser, async (req, res) => {
   try {
-    const token = await getToken({
-      req,
-      secret: process.env.AUTH_SECRET,
-      secureCookie: process.env.AUTH_URL?.startsWith('https'),
-    });
-
-    if (!token) {
-      return res.status(401).json({ error: 'Unauthorized' });
-    }
-
+    // If authenticateUser passed, we have a valid user
     res.json({
-      jwt: token,
       user: {
-        id: token.sub,
-        email: token.email,
-        name: token.name,
+        id: req.user.id,
+        email: req.user.email,
+        name: req.user.name,
       },
     });
   } catch (error) {
@@ -398,7 +402,7 @@ app.post('/api/sales', authenticateUser, async (req, res) => {
   }
 });
 
-// Auth.js compatible routes for signin/signup
+// FIXED: Auth signin endpoint
 app.post('/api/auth/callback/credentials-signin', async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -435,7 +439,7 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
     }
 
     // Create session
-    const sessionToken = require('crypto').randomBytes(32).toString('hex');
+    const sessionToken = crypto.randomBytes(32).toString('hex');
     const expires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
     await db.execute(
@@ -457,6 +461,7 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
   }
 });
 
+// FIXED: Auth signup endpoint
 app.post('/api/auth/callback/credentials-signup', async (req, res) => {
   try {
     const { email, password, name } = req.body;
@@ -476,7 +481,7 @@ app.post('/api/auth/callback/credentials-signup', async (req, res) => {
     }
 
     // Create user
-    const userId = require('crypto').randomBytes(16).toString('hex');
+    const userId = crypto.randomBytes(16).toString('hex');
     await db.execute(
       'INSERT INTO users (id, name, email) VALUES (?, ?, ?)',
       [userId, name, email]
@@ -488,11 +493,11 @@ app.post('/api/auth/callback/credentials-signup', async (req, res) => {
     // Create account
     await db.execute(
       'INSERT INTO accounts (id, userId, type, provider, providerAccountId, password) VALUES (?, ?, ?, ?, ?, ?)',
-      [require('crypto').randomBytes(16).toString('hex'), userId, 'credentials', 'credentials', email, hashedPassword]
+      [crypto.randomBytes(16).toString('hex'), userId, 'credentials', 'credentials', email, hashedPassword]
     );
 
     // Create session
-    const sessionToken = require('crypto').randomBytes(32).toString('hex');
+    const sessionToken = crypto.randomBytes(32).toString('hex');
     const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
     await db.execute(
@@ -529,7 +534,7 @@ app.use((err, req, res, next) => {
   console.error('Unhandled error:', err);
   res.status(500).json({
     error: 'Internal server error',
-    details: serializeError(err)
+    details: process.env.NODE_ENV === 'development' ? serializeError(err) : undefined
   });
 });
 
