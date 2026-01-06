@@ -1,8 +1,12 @@
 // Backend API base URL - change this to your deployed backend URL
-const API_BASE_URL = process.env.EXPRESS_PUBLIC_API_URL;
+const API_BASE_URL = import.meta.env.VITE_API_URL;
+console.log('API Base URL:', API_BASE_URL); // Debug log
 
 class ApiClient {
   constructor() {
+    if (!API_BASE_URL) {
+      throw new Error('VITE_API_URL is not defined');
+    }
     this.baseURL = API_BASE_URL;
   }
 
@@ -20,16 +24,19 @@ class ApiClient {
   }
 
   getStoredToken() {
+    if (typeof window === 'undefined') return null;
     // Try to get token from localStorage first, then sessionStorage
     return localStorage.getItem('auth_token') || sessionStorage.getItem('auth_token');
   }
 
   storeToken(token) {
+    if (typeof window === 'undefined') return;
     // Store token in localStorage for persistence
     localStorage.setItem('auth_token', token);
   }
 
   clearToken() {
+    if (typeof window === 'undefined') return;
     localStorage.removeItem('auth_token');
     sessionStorage.removeItem('auth_token');
   }
