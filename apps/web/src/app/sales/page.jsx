@@ -31,18 +31,6 @@ export default function SalesPage() {
   const [error, setError] = useState(null);
   const [expandedSale, setExpandedSale] = useState(null);
 
-  useEffect(() => {
-    loadSales();
-  }, []);
-
-  if (userLoading) {
-    return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
-  }
-
-  if (!user) {
-    return null; // Will redirect
-  }
-
   const loadSales = async () => {
     try {
       setLoading(true);
@@ -56,6 +44,18 @@ export default function SalesPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    loadSales();
+  }, []);
+
+  if (userLoading) {
+    return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+  }
+
+  if (!user) {
+    return null; // Will redirect
+  }
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);

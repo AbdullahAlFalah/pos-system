@@ -43,6 +43,21 @@ export default function InventoryPage() {
     category: "",
   });
 
+  const loadProducts = async () => {
+      try {
+        setLoading(true);
+        const params = searchTerm ? { search: searchTerm } : {};
+        const data = await apiClient.getProducts(params);
+        setProducts(data);
+        setError(null);
+      } catch (err) {
+        console.error("Error loading products:", err);
+        setError("Failed to load products");
+      } finally {
+        setLoading(false);
+      }
+  };
+
   useEffect(() => {
     loadProducts();
   }, [searchTerm]);
@@ -54,21 +69,6 @@ export default function InventoryPage() {
   if (!user) {
     return null; // Will redirect
   }
-
-  const loadProducts = async () => {
-    try {
-      setLoading(true);
-      const params = searchTerm ? { search: searchTerm } : {};
-      const data = await apiClient.getProducts(params);
-      setProducts(data);
-      setError(null);
-    } catch (err) {
-      console.error("Error loading products:", err);
-      setError("Failed to load products");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
