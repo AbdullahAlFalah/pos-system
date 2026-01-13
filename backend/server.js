@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
-import argon2 from 'argon2';
+import { hash, verify } from '@node-rs/argon2';
 import { serializeError } from 'serialize-error';
 import crypto from 'crypto';
 
@@ -449,6 +449,9 @@ app.get('/api/sales', authenticateUser, async (req, res) => {
 });
 
 app.post('/api/sales', authenticateUser, async (req, res) => {
+
+  const connection = await db.getConnection(); // Get a dedicated connection for the transaction
+
   try {
     const { items, payment_method } = req.body;
     const userId = req.user.id;
@@ -479,60 +482,57 @@ app.post('/api/sales', authenticateUser, async (req, res) => {
       total += parseFloat(item.price) * parseInt(item.quantity);
     }
 
-    const connection = await db.getConnection();
     await connection.beginTransaction();
 
-    try {
-      const [saleResult] = await connection.execute(
-        `INSERT INTO sales (total_amount, payment_method, user_id, created_at)
-         VALUES (?, ?, ?, NOW())`,
-        [total, payment_method, userId]
+    // 1. Create the main sale record
+    const [saleResult] = await connection.execute(
+      `INSERT INTO sales (total_amount, payment_method, user_id, created_at)
+       VALUES (?, ?, ?, NOW())`,
+      [total, payment_method, userId]
+    );
+    const saleId = saleResult.insertId;
+
+    // 2. Process items atomically
+    for (const item of items) {
+      const productId = parseInt(item.product_id);
+      const qty = parseInt(item.quantity);
+      const price = parseFloat(item.price);
+
+      // ATOMIC UPDATE: Only updates if stock is sufficient and belongs to the user
+      const [updateResult] = await connection.execute(
+        `UPDATE products 
+         SET stock_quantity = stock_quantity - ? 
+         WHERE id = ? AND user_id = ? AND stock_quantity >= ?`,
+        [qty, productId, userId, qty]
       );
-      const saleId = saleResult.insertId;
 
-      for (const item of items) {
-        const [productRows] = await connection.execute(
-          `SELECT stock_quantity FROM products WHERE id = ? AND user_id = ?`,
-          [parseInt(item.product_id), userId]
-        );
-
-        if (productRows.length === 0) {
-          throw new Error(`Product ${item.product_id} not found`);
-        }
-
-        if (productRows[0].stock_quantity < parseInt(item.quantity)) {
-          throw new Error(`Insufficient stock for product ${item.product_id}`);
-        }
-
-        await connection.execute(
-          `INSERT INTO sale_items (sale_id, product_id, quantity, price_at_sale)
-           VALUES (?, ?, ?, ?)`,
-          [saleId, parseInt(item.product_id), parseInt(item.quantity), parseFloat(item.price)]
-        );
-
-        await connection.execute(
-          `UPDATE products SET stock_quantity = stock_quantity - ?
-           WHERE id = ? AND user_id = ?`,
-          [parseInt(item.quantity), parseInt(item.product_id), userId]
-        );
+      // If affectedRows is 0, either the product doesn't exist or stock is too low
+      if (updateResult.affectedRows === 0) {
+        throw new Error(`Insufficient stock or invalid product ID: ${productId}`);
       }
 
-      await connection.commit();
-
-      res.status(201).json({
-        id: saleId,
-        total_amount: total,
-        items
-      });
-    } catch (error) {
-      await connection.rollback();
-      throw error;
-    } finally {
-      connection.release();
+      // 3. Record the sale item
+      await connection.execute(
+        `INSERT INTO sale_items (sale_id, product_id, quantity, price_at_sale)
+         VALUES (?, ?, ?, ?)`,
+        [saleId, productId, qty, price]
+      );
     }
+
+    await connection.commit();
+
+    res.status(201).json({
+      id: saleId,
+      total_amount: total,
+      items
+    });
+
   } catch (error) {
+    if (connection) await connection.rollback(); // Undo everything if any step fails
     console.error('Error creating sale:', error);
     res.status(500).json({ error: 'Failed to create sale' });
+  } finally {
+    if (connection) connection.release();
   }
 });
 
@@ -540,6 +540,9 @@ app.post('/api/sales', authenticateUser, async (req, res) => {
 // AUTH ROUTES WITH VALIDATION
 // ============================================
 app.post('/api/auth/callback/credentials-signin', async (req, res) => {
+
+  const connection = await db.getConnection(); // Get a dedicated connection for the transaction
+
   try {
     const { email, password } = req.body;
 
@@ -554,7 +557,8 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
 
     const sanitizedEmail = sanitize(email);
 
-    const [users] = await db.execute(
+    // 1. Fetch user and account details in one go or sequentially
+    const [users] = await connection.execute(
       'SELECT * FROM users WHERE email = ?',
       [sanitizedEmail]
     );
@@ -565,7 +569,7 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
 
     const user = users[0];
 
-    const [accounts] = await db.execute(
+    const [accounts] = await connection.execute(
       'SELECT * FROM accounts WHERE userId = ? AND provider = ?',
       [user.id, 'credentials']
     );
@@ -574,18 +578,27 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const isValid = await argon2.verify(accounts[0].password, password);
+    // 2. Verify password with argon2
+    const isValid = await verify(accounts[0].password, password);
     if (!isValid) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
+    // 3. Atomic Session Creation
+    await connection.beginTransaction();
+
+    // Optional: Delete existing sessions for this user to ensure only one active session
+    await connection.execute('DELETE FROM sessions WHERE userId = ?', [user.id]);
+
     const sessionToken = crypto.randomBytes(32).toString('hex');
     const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-    await db.execute(
+    await connection.execute(
       'INSERT INTO sessions (sessionToken, userId, expires) VALUES (?, ?, ?)',
       [sessionToken, user.id, expires]
     );
+
+    await connection.commit(); // Commit all changes at once
 
     res.json({
       user: {
@@ -596,12 +609,18 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
       sessionToken
     });
   } catch (error) {
+    if (connection) await connection.rollback(); // Undo everything if any step fails
     console.error('Signin error:', error);
     res.status(500).json({ error: 'Sign in failed' });
+  } finally {
+    if (connection) connection.release(); // Always release the connection back to the pool
   }
 });
 
 app.post('/api/auth/callback/credentials-signup', async (req, res) => {
+
+  const connection = await db.getConnection(); // Get a dedicated connection for the transaction
+
   try {
     const { email, password, name } = req.body;
 
@@ -627,7 +646,10 @@ app.post('/api/auth/callback/credentials-signup', async (req, res) => {
     const sanitizedEmail = sanitize(email);
     const sanitizedName = sanitize(name);
 
-    const [existingUsers] = await db.execute(
+    await connection.beginTransaction(); // Start Transaction
+
+    // 1. Check existing user
+    const [existingUsers] = await connection.execute(
       'SELECT * FROM users WHERE email = ?',
       [sanitizedEmail]
     );
@@ -636,26 +658,34 @@ app.post('/api/auth/callback/credentials-signup', async (req, res) => {
       return res.status(409).json({ error: 'User already exists' });
     }
 
+    // 2. Insert User
     const userId = crypto.randomBytes(16).toString('hex');
-    await db.execute(
-      'INSERT INTO users (id, name, email) VALUES (?, ?, ?)',
-      [userId, sanitizedName, sanitizedEmail]
+    const hashedPassword = await hash(password, {
+      memoryCost: 19456,
+      timeCost: 2,
+      outputLen: 32,
+      parallelism: 1
+    });
+    await connection.execute(
+      'INSERT INTO users (id, name, email, password) VALUES (?, ?, ?, ?)',
+      [userId, sanitizedName, sanitizedEmail, hashedPassword]
     );
 
-    const hashedPassword = await argon2.hash(password);
-
-    await db.execute(
-      'INSERT INTO accounts (id, userId, type, provider, providerAccountId, password) VALUES (?, ?, ?, ?, ?, ?)',
-      [crypto.randomBytes(16).toString('hex'), userId, 'credentials', 'credentials', sanitizedEmail, hashedPassword]
+    // 3. Insert Account
+    await connection.execute(
+      'INSERT INTO accounts (id, userId, type, provider, providerAccountId) VALUES (?, ?, ?, ?, ?)',
+      [crypto.randomBytes(16).toString('hex'), userId, 'credentials', 'credentials', sanitizedEmail]
     );
 
+    // 4. Create Session
     const sessionToken = crypto.randomBytes(32).toString('hex');
     const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
-
     await db.execute(
       'INSERT INTO sessions (sessionToken, userId, expires) VALUES (?, ?, ?)',
       [sessionToken, userId, expires]
     );
+
+    await connection.commit(); // Commit all changes at once
 
     res.status(201).json({
       user: {
@@ -666,8 +696,11 @@ app.post('/api/auth/callback/credentials-signup', async (req, res) => {
       sessionToken
     });
   } catch (error) {
+    if (connection) await connection.rollback(); // Undo everything if any step fails
     console.error('Signup error:', error);
     res.status(500).json({ error: 'Sign up failed' });
+  } finally {
+    if (connection) connection.release(); // Always release the connection back to the pool
   }
 });
 
