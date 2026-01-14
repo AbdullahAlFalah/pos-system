@@ -684,7 +684,7 @@ app.post('/api/auth/callback/credentials-signup', async (req, res) => {
     const sessionId = crypto.randomBytes(16).toString('hex'); // Generate a unique ID
     const sessionToken = crypto.randomBytes(32).toString('hex');
     const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    await db.execute(
+    await connection.execute(
       'INSERT INTO sessions (id, sessionToken, userId, expires) VALUES (?, ?, ?, ?)',
       [sessionId, sessionToken, userId, expires]
     );
