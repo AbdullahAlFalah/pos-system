@@ -566,14 +566,22 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
     );
 
     if (users.length === 0) {
-      return res.status(401).json({ error: 'Invalid credentials' });
+      console.log(`DEBUG: User not found for email: ${sanitizedEmail}`);
+      return res.status(401).json({ error: 'User not found: Invalid Email!' });
     }
     const user = users[0];
+
+    // Password Integrity Check
+    if (!user.password) {
+      console.log(`DEBUG: Password field is NULL or empty for user: ${sanitizedEmail}`);
+      return res.status(401).json({ error: 'Empty Password!!!' });
+    }
 
     // 2. Verify password with argon2
     const isValid = await verify(user.password, password);
     if (!isValid) {
-      return res.status(401).json({ error: 'Invalid credentials' });
+      console.log(`DEBUG: Password mismatch for user: ${sanitizedEmail}`);
+      return res.status(401).json({ error: 'Invalid Password!' });
     }
 
     // 3. Atomic Session Creation
