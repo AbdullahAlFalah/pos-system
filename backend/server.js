@@ -559,7 +559,7 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
 
     const sanitizedEmail = sanitize(email);
 
-    // 1. Fetch user and account details in one go or sequentially
+    // 1. Fetch user directly
     const [users] = await connection.execute(
       'SELECT * FROM users WHERE email = ?',
       [sanitizedEmail]
@@ -568,20 +568,10 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
     if (users.length === 0) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
-
     const user = users[0];
 
-    const [accounts] = await connection.execute(
-      'SELECT * FROM accounts WHERE userId = ? AND provider = ?',
-      [user.id, 'credentials']
-    );
-
-    if (accounts.length === 0 || !accounts[0].password) {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
-
     // 2. Verify password with argon2
-    const isValid = await verify(accounts[0].password, password);
+    const isValid = await verify(user.password, password);
     if (!isValid) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
