@@ -12,6 +12,8 @@ import crypto from 'crypto';
 dotenv.config();
 
 const app = express();
+app.set('trust proxy', 1); // Trust first proxy
+
 const PORT = process.env.PORT || 3001;
 
 // ============================================
@@ -590,12 +592,13 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
     // Optional: Delete existing sessions for this user to ensure only one active session
     await connection.execute('DELETE FROM sessions WHERE userId = ?', [user.id]);
 
+    const sessionId = crypto.randomBytes(16).toString('hex'); // Generate a unique ID
     const sessionToken = crypto.randomBytes(32).toString('hex');
     const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
     await connection.execute(
-      'INSERT INTO sessions (sessionToken, userId, expires) VALUES (?, ?, ?)',
-      [sessionToken, user.id, expires]
+      'INSERT INTO sessions (id, sessionToken, userId, expires) VALUES (?, ?, ?, ?)',
+      [sessionId, sessionToken, user.id, expires]
     );
 
     await connection.commit(); // Commit all changes at once
@@ -678,11 +681,12 @@ app.post('/api/auth/callback/credentials-signup', async (req, res) => {
     );
 
     // 4. Create Session
+    const sessionId = crypto.randomBytes(16).toString('hex'); // Generate a unique ID
     const sessionToken = crypto.randomBytes(32).toString('hex');
     const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
     await db.execute(
-      'INSERT INTO sessions (sessionToken, userId, expires) VALUES (?, ?, ?)',
-      [sessionToken, userId, expires]
+      'INSERT INTO sessions (id, sessionToken, userId, expires) VALUES (?, ?, ?, ?)',
+      [sessionId, sessionToken, userId, expires]
     );
 
     await connection.commit(); // Commit all changes at once
