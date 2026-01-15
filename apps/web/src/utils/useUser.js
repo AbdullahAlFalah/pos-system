@@ -1,35 +1,26 @@
 import * as React from 'react';
-import useSession from "../__create/@auth/create";
-
+import { apiClient } from '@/utils/apiClient';
 
 const useUser = () => {
-  const { data: session, status } = useSession();
-  const id = session?.user?.id
+  const [user, setUser] = React.useState(null);
+  const [loading, setLoading] = React.useState(true);
 
-  const [user, setUser] = React.useState(session?.user ?? null);
-
-  const fetchUser = React.useCallback(async (session) => {
-  return session?.user;
-}, [])
-
-  const refetchUser = React.useCallback(() => {
-    if(process.env.NEXT_PUBLIC_CREATE_ENV === "PRODUCTION") {
-      if (id) {
-        fetchUser(session).then(setUser);
-      } else {
-        setUser(null);
-      }
+  const fetchUser = React.useCallback(async () => {
+    try {
+      const data = await apiClient.getAuthToken();
+      setUser(data.user);
+    } catch (err) {
+      setUser(null);
+    } finally {
+      setLoading(false);
     }
-  }, [fetchUser, id])
+  }, []);
 
-  React.useEffect(refetchUser, [refetchUser]);
+  React.useEffect(() => {
+    fetchUser();
+  }, [fetchUser]);
 
-  if (process.env.NEXT_PUBLIC_CREATE_ENV !== "PRODUCTION") {
-    return { user, data: session?.user || null, loading: status === 'loading', refetch: refetchUser };
-  }
-  return { user, data: user, loading: status === 'loading' || (status === 'authenticated' && !user), refetch: refetchUser };
+  return { user, loading, refetch: fetchUser };
 };
-
-export { useUser }
 
 export default useUser;
