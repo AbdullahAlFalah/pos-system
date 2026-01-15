@@ -141,22 +141,6 @@ app.get("/", (req, res) => {
   res.status(200).json({ status: "Backend is running; Great!!!" });
 });
 
-// Auth token validation endpoint
-app.get('/api/auth/token', authenticateUser, async (req, res) => {
-  try {
-    res.json({
-      user: {
-        id: req.user.id,
-        email: req.user.email,
-        name: req.user.name,
-      },
-    });
-  } catch (error) {
-    console.error('Token retrieval error:', error);
-    res.status(500).json({ error: 'Failed to retrieve token' });
-  }
-});
-
 // ============================================
 // PRODUCTS ROUTES WITH VALIDATION
 // ============================================
@@ -729,6 +713,22 @@ app.post('/api/auth/callback/credentials-signup', async (req, res) => {
     res.status(500).json({ error: 'Sign up failed' });
   } finally {
     if (connection) connection.release(); // Always release the connection back to the pool
+  }
+});
+
+// Auth token validation endpoint
+app.get('/api/auth/token', authenticateUser, async (req, res) => {
+  try {
+    res.json({
+      user: {
+        id: req.user.id,
+        email: req.user.email,
+        name: req.user.name,
+      },
+    });
+  } catch (error) {
+    console.error('Token retrieval error:', error);
+    res.status(500).json({ error: 'Failed to retrieve token' });
   }
 });
 
