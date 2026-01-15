@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { apiClient } from "@/utils/apiClient";
-import { useUser } from "@/utils/useUser";
+import useUser from "@/utils/useUser";
 
 export default function SalesPage() {
   const { data: user, loading: userLoading } = useUser();
