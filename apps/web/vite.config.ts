@@ -3,14 +3,6 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import babel from 'vite-plugin-babel';
 import tsconfigPaths from 'vite-tsconfig-paths';
-import { addRenderIds } from './plugins/addRenderIds';
-import { aliases } from './plugins/aliases';
-import consoleToParent from './plugins/console-to-parent';
-import { layoutWrapperPlugin } from './plugins/layouts';
-import { loadFontsFromTailwindSource } from './plugins/loadFontsFromTailwindSource';
-import { nextPublicProcessEnv } from './plugins/nextPublicProcessEnv';
-import { restart } from './plugins/restart';
-import { restartEnvFileChange } from './plugins/restartEnvFileChange';
 
 export default defineConfig({
   // Keep them available via import.meta.env.VITE_*
@@ -30,7 +22,6 @@ export default defineConfig({
   logLevel: 'info',
   plugins: [
     react(),
-    restartEnvFileChange(),
     babel({
       include: ['src/**/*.{js,jsx,ts,tsx}'], // or RegExp: /src\/.*\.[tj]sx?$/
       exclude: /node_modules/, // skip everything else
@@ -40,21 +31,7 @@ export default defineConfig({
         plugins: ['styled-jsx/babel'],
       },
     }),
-    restart({
-      restart: [
-        'src/**/page.jsx',
-        'src/**/page.tsx',
-        'src/**/layout.jsx',
-        'src/**/layout.tsx',
-        'src/**/route.js',
-        'src/**/route.ts',
-      ],
-    }),
-    consoleToParent(),
-    loadFontsFromTailwindSource(),
-    addRenderIds(),
     tsconfigPaths(),
-    aliases(),
   ],
   resolve: {
     alias: {
