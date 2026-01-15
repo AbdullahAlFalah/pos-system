@@ -30,7 +30,6 @@ export default defineConfig({
   logLevel: 'info',
   plugins: [
     react(),
-    nextPublicProcessEnv(),
     restartEnvFileChange(),
     babel({
       include: ['src/**/*.{js,jsx,ts,tsx}'], // or RegExp: /src\/.*\.[tj]sx?$/
@@ -56,7 +55,6 @@ export default defineConfig({
     addRenderIds(),
     tsconfigPaths(),
     aliases(),
-    layoutWrapperPlugin(),
   ],
   resolve: {
     alias: {
