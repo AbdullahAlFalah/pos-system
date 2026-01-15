@@ -420,13 +420,20 @@ app.get('/api/products/barcode/:code', authenticateUser, async (req, res) => {
 app.get('/api/sales', authenticateUser, async (req, res) => {
   try {
     const userId = req.user.id;
-    const { limit = 50, offset = 0 } = req.query;
+    // Ensure these are base-10 integers
+    const limit = parseInt(req.query.limit, 10) || 50;
+    const offset = parseInt(req.query.offset, 10) || 0;
 
-    const [sales] = await db.execute(
+    // Use .query instead of .execute for LIMIT/OFFSET compatibility
+    const [sales] = await db.query(
       `SELECT s.*, GROUP_CONCAT(
-        CONCAT(
-          '{"id":', si.id, ',"product_id":', si.product_id, ',"product_name":"', p.name, '","quantity":', si.quantity, ',"price_at_sale":', si.price_at_sale, '}'
-        ) SEPARATOR ','
+        JSON_OBJECT(
+          'id', si.id,
+          'product_id', si.product_id,
+          'product_name', p.name,
+          'quantity', si.quantity,
+          'price_at_sale', si.price_at_sale
+        )
       ) as items_json
        FROM sales s
        LEFT JOIN sale_items si ON s.id = si.sale_id
@@ -435,13 +442,25 @@ app.get('/api/sales', authenticateUser, async (req, res) => {
        GROUP BY s.id
        ORDER BY s.created_at DESC
        LIMIT ? OFFSET ?`,
-      [userId, parseInt(limit), parseInt(offset)]
+      [userId, limit, offset]
     );
 
-    const formattedSales = sales.map(sale => ({
-      ...sale,
-      items: sale.items_json ? sale.items_json.split(',').map(item => JSON.parse(item)) : []
-    }));
+    const formattedSales = sales.map(sale => {
+      let items = [];
+      if (sale.items_json) {
+        try {
+          // Wrap the comma-separated objects in brackets to form a valid array
+          items = JSON.parse(`[${sale.items_json}]`);
+        } catch (e) {
+          console.error("JSON Parse Error for sale items:", e);
+          items = [];
+        }
+      }
+      return {
+        ...sale,
+        items
+      };
+    });
 
     res.json(formattedSales);
   } catch (error) {
@@ -577,11 +596,7 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
       return res.status(401).json({ error: 'Empty Password!!!' });
     }
 
-    // --- DIAGNOSTIC START ---
-    console.log("DEBUG: Input Password type:", typeof password);
-    console.log("DEBUG: Input Password length:", password.length);
-    console.log("DEBUG: DB Hash starts with:", user.password.substring(0, 20));
-    
+    // 2. Verify password with argon2
     let isValid = false;
     try {
       isValid = await verify(user.password, password);
@@ -589,19 +604,11 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
     } catch (verifyError) {
       console.error("DEBUG: Argon2 verify function crashed:", verifyError);
     }
-    // --- DIAGNOSTIC END ---
 
     if (!isValid) {
-      // If this triggers, the strings simply do not match
+      console.log(`DEBUG: Password mismatch for user: ${sanitizedEmail}`);
       return res.status(401).json({ error: 'Invalid Password!' });
     }
-
-    // 2. Verify password with argon2
-    // const isValid = await verify(user.password, password);
-    // if (!isValid) {
-    //   console.log(`DEBUG: Password mismatch for user: ${sanitizedEmail}`);
-    //   return res.status(401).json({ error: 'Invalid Password!' });
-    // }
 
     // 3. Atomic Session Creation
     await connection.beginTransaction();
