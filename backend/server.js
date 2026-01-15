@@ -577,12 +577,31 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
       return res.status(401).json({ error: 'Empty Password!!!' });
     }
 
-    // 2. Verify password with argon2
-    const isValid = await verify(user.password, password);
+    // --- DIAGNOSTIC START ---
+    console.log("DEBUG: Input Password type:", typeof password);
+    console.log("DEBUG: Input Password length:", password.length);
+    console.log("DEBUG: DB Hash starts with:", user.password.substring(0, 20));
+    
+    let isValid = false;
+    try {
+      isValid = await verify(user.password, password);
+      console.log("DEBUG: Argon2 Verification Result:", isValid);
+    } catch (verifyError) {
+      console.error("DEBUG: Argon2 verify function crashed:", verifyError);
+    }
+    // --- DIAGNOSTIC END ---
+
     if (!isValid) {
-      console.log(`DEBUG: Password mismatch for user: ${sanitizedEmail}`);
+      // If this triggers, the strings simply do not match
       return res.status(401).json({ error: 'Invalid Password!' });
     }
+
+    // 2. Verify password with argon2
+    // const isValid = await verify(user.password, password);
+    // if (!isValid) {
+    //   console.log(`DEBUG: Password mismatch for user: ${sanitizedEmail}`);
+    //   return res.status(401).json({ error: 'Invalid Password!' });
+    // }
 
     // 3. Atomic Session Creation
     await connection.beginTransaction();
