@@ -24,7 +24,7 @@ export default function InventoryPage() {
   useEffect(() => {
     if (!userLoading && !user) {
       console.log(`User, ${user} and userLoading, ${userLoading}`);
-      // navigate("/account/signin");
+      navigate("/account/signin");
     }
   }, [user, userLoading, navigate]);
 
@@ -175,7 +175,7 @@ export default function InventoryPage() {
         <div className="p-4">
           <button
             onClick={async () => {
-              await fetch('/api/auth/signout', { method: 'POST' });
+              await apiClient.signOut();
               navigate('/account/signin');
             }}
             className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors w-full text-left"

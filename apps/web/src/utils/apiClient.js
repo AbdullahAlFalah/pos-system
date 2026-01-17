@@ -145,11 +145,16 @@ class ApiClient {
   }
 
   async signOut() {
-    const response = await this.request('/api/auth/signout', {
-      method: 'POST',
-    });
-    this.clearToken();
-    return response;
+    try {
+      await this.request('/api/auth/signout', {
+        method: 'POST',
+      });
+    } catch (err) {
+      console.error('Server-side signout failed but local token will be cleared anyway!', err);
+    } finally {
+      // This runs no matter what happens (success or error)
+      this.clearToken();
+    }
   }
 
   // Health check
