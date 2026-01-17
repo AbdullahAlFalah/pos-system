@@ -21,7 +21,8 @@ export default function SalesPage() {
 
   useEffect(() => {
     if (!userLoading && !user) {
-      navigate("/account/signin");
+      // navigate("/account/signin");
+      console.log(`User, ${user} and userLoading, ${userLoading}`);
     }
   }, [user, userLoading, navigate]);
 
