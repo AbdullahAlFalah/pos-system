@@ -16,13 +16,13 @@ import { apiClient } from "@/utils/apiClient";
 import useUser from "@/utils/useUser";
 
 export default function SalesPage() {
-  const { data: user, loading: userLoading } = useUser();
+  const { user, loading: userLoading } = useUser();
   const navigate = useNavigate();
 
   useEffect(() => {
     if (!userLoading && !user) {
-      // navigate("/account/signin");
       console.log(`User, ${user} and userLoading, ${userLoading}`);
+      // navigate("/account/signin");
     }
   }, [user, userLoading, navigate]);
 
