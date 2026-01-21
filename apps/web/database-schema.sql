@@ -5,7 +5,7 @@
 CREATE DATABASE IF NOT EXISTS defaultdb;
 USE defaultdb;
 
--- Users table (managed by Auth.js)
+-- Users table
 CREATE TABLE IF NOT EXISTS users (
   id VARCHAR(255) PRIMARY KEY,
   name VARCHAR(255),
@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
--- Accounts table (managed by Auth.js)
+-- Accounts table
 CREATE TABLE IF NOT EXISTS accounts (
   id VARCHAR(255) PRIMARY KEY,
   userId VARCHAR(255) NOT NULL,
@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS accounts (
   UNIQUE KEY provider_providerAccountId (provider, providerAccountId)
 );
 
--- Sessions table (managed by Auth.js)
+-- Sessions table
 CREATE TABLE IF NOT EXISTS sessions (
   id VARCHAR(255) PRIMARY KEY,
   sessionToken VARCHAR(255) UNIQUE NOT NULL,
@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   FOREIGN KEY (userId) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- Verification tokens table (managed by Auth.js)
+-- Verification tokens table
 CREATE TABLE IF NOT EXISTS verificationtokens (
   identifier VARCHAR(255) NOT NULL,
   token VARCHAR(255) NOT NULL,
@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS products (
   price DECIMAL(10,2) NOT NULL,
   stock_quantity INT DEFAULT 0,
   category VARCHAR(255),
+  image LONGTEXT,  -- Store base64 encoded images
   user_id VARCHAR(255) NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

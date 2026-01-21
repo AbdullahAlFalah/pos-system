@@ -12,6 +12,8 @@ import {
   FileText,
   X,
   Loader2,
+  Upload,
+  Image as ImageIcon,
 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { apiClient } from "@/utils/apiClient";
@@ -35,6 +37,7 @@ export default function InventoryPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
   const [formData, setFormData] = useState({
     barcode: "",
     name: "",
@@ -42,6 +45,7 @@ export default function InventoryPage() {
     price: "",
     stock_quantity: "",
     category: "",
+    image: "",
   });
 
   const loadProducts = async () => {
@@ -60,8 +64,10 @@ export default function InventoryPage() {
   };
 
   useEffect(() => {
-    loadProducts();
-  }, [searchTerm]);
+    if (user) {
+      loadProducts();
+    }
+  }, [searchTerm, user]);
 
   if (userLoading) {
     return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
@@ -70,6 +76,31 @@ export default function InventoryPage() {
   if (!user) {
     return null; // Will redirect
   }
+
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // Check file size (max 2MB)
+      if (file.size > 2 * 1024 * 1024) {
+        setError("Image size must be less than 2MB");
+        setTimeout(() => setError(null), 3000);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64String = reader.result;
+        setImagePreview(base64String);
+        setFormData({ ...formData, image: base64String });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const removeImage = () => {
+    setImagePreview(null);
+    setFormData({ ...formData, image: "" });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -119,13 +150,16 @@ export default function InventoryPage() {
       price: product.price,
       stock_quantity: product.stock_quantity,
       category: product.category || "",
+      image: product.image || "",
     });
+    setImagePreview(product.image || null);
     setShowAddModal(true);
   };
 
   const closeModal = () => {
     setShowAddModal(false);
     setEditingProduct(null);
+    setImagePreview(null);
     setFormData({
       barcode: "",
       name: "",
@@ -133,6 +167,7 @@ export default function InventoryPage() {
       price: "",
       stock_quantity: "",
       category: "",
+      image: "",
     });
   };
 
@@ -292,6 +327,19 @@ export default function InventoryPage() {
                               : "bg-white dark:bg-[#1E1E1E]"
                           }
                         >
+                          <td className="px-4 py-4">
+                            {product.image ? (
+                              <img
+                                src={product.image}
+                                alt={product.name}
+                                className="w-12 h-12 object-cover rounded"
+                              />
+                            ) : (
+                              <div className="w-12 h-12 bg-[#F7FAFC] dark:bg-[#262626] rounded flex items-center justify-center">
+                                <ImageIcon size={20} className="text-[#9DA5BC] dark:text-[#888888]" />
+                              </div>
+                            )}
+                          </td>
                           <td className="px-4 py-4 text-sm text-[#5D667E] dark:text-[#B0B0B0]">
                             {product.barcode}
                           </td>
@@ -358,6 +406,45 @@ export default function InventoryPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Image Upload */}
+              <div>
+                <label className="block text-sm font-medium text-[#5D667E] dark:text-[#B0B0B0] mb-2">
+                  Product Image (Optional)
+                </label>
+                {imagePreview ? (
+                  <div className="relative">
+                    <img
+                      src={imagePreview}
+                      alt="Preview"
+                      className="w-full h-48 object-cover rounded-lg"
+                    />
+                    <button
+                      type="button"
+                      onClick={removeImage}
+                      className="absolute top-2 right-2 p-2 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="w-full h-48 flex flex-col items-center justify-center border-2 border-dashed border-[#E4E8EE] dark:border-[#333333] rounded-lg cursor-pointer hover:bg-[#F7FAFC] dark:hover:bg-[#262626] transition-colors">
+                    <Upload size={32} className="text-[#9DA5BC] dark:text-[#888888] mb-2" />
+                    <span className="text-sm text-[#5D667E] dark:text-[#B0B0B0]">
+                      Click to upload image
+                    </span>
+                    <span className="text-xs text-[#9DA5BC] dark:text-[#888888] mt-1">
+                      Max 2MB
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageChange}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+              </div>
+
               <div>
                 <label className="block text-sm font-medium text-[#5D667E] dark:text-[#B0B0B0] mb-2">
                   Barcode *

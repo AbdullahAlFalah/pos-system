@@ -10,6 +10,8 @@ import {
   Calendar,
   DollarSign,
   ShoppingBag,
+  Search,
+  Filter,
 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { apiClient } from "@/utils/apiClient";
@@ -28,9 +30,13 @@ export default function SalesPage() {
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sales, setSales] = useState([]);
+  const [filteredSales, setFilteredSales] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [expandedSale, setExpandedSale] = useState(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterPayment, setFilterPayment] = useState("all");
+  const [filterDate, setFilterDate] = useState("all");
 
   const loadSales = async () => {
     try {
@@ -47,8 +53,58 @@ export default function SalesPage() {
   };
 
   useEffect(() => {
-    loadSales();
-  }, []);
+    if (user) {
+      loadSales();
+    }
+  }, [user]);
+
+  useEffect(() => {
+    applyFilters();
+  }, [searchTerm, filterPayment, filterDate, sales]);
+
+  const applyFilters = () => {
+    let filtered = [...sales];
+
+    // Search filter
+    if (searchTerm) {
+      filtered = filtered.filter(sale => {
+        const idMatch = sale.id.toString().includes(searchTerm);
+        const amountMatch = sale.total_amount.toString().includes(searchTerm);
+        const itemsMatch = sale.items?.some(item =>
+          item.product_name?.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+        return idMatch || amountMatch || itemsMatch;
+      });
+    }
+
+    // Payment method filter
+    if (filterPayment !== "all") {
+      filtered = filtered.filter(sale => sale.payment_method === filterPayment);
+    }
+
+    // Date filter
+    if (filterDate !== "all") {
+      const now = new Date();
+      filtered = filtered.filter(sale => {
+        const saleDate = new Date(sale.created_at);
+        
+        switch (filterDate) {
+          case "today":
+            return saleDate.toDateString() === now.toDateString();
+          case "week":
+            const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+            return saleDate >= weekAgo;
+          case "month":
+            const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+            return saleDate >= monthAgo;
+          default:
+            return true;
+        }
+      });
+    }
+
+    setFilteredSales(filtered);
+  };
 
   if (userLoading) {
     return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
@@ -158,6 +214,71 @@ export default function SalesPage() {
             <h3 className="text-lg font-semibold text-[#1F2739] dark:text-[#FFFFFF] mb-6">
               Recent Transactions
             </h3>
+
+            {/* Search and Filters */}
+            <div className="mb-6 space-y-4">
+              {/* Search Bar */}
+              <div className="relative">
+                <Search
+                  size={18}
+                  className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#9DA5BC] dark:text-[#888888]"
+                />
+                <input
+                  type="text"
+                  placeholder="Search by ID, amount, or product..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
+                />
+              </div>
+
+              {/* Filters */}
+              <div className="flex flex-wrap gap-4">
+                <div className="flex items-center gap-2">
+                  <Filter size={16} className="text-[#5D667E] dark:text-[#B0B0B0]" />
+                  <select
+                    value={filterPayment}
+                    onChange={(e) => setFilterPayment(e.target.value)}
+                    className="px-3 py-1.5 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg text-sm focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E]"
+                  >
+                    <option value="all">All Payments</option>
+                    <option value="cash">Cash Only</option>
+                    <option value="card">Card Only</option>
+                  </select>
+                </div>
+
+                <div>
+                  <select
+                    value={filterDate}
+                    onChange={(e) => setFilterDate(e.target.value)}
+                    className="px-3 py-1.5 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg text-sm focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E]"
+                  >
+                    <option value="all">All Time</option>
+                    <option value="today">Today</option>
+                    <option value="week">Last 7 Days</option>
+                    <option value="month">Last 30 Days</option>
+                  </select>
+                </div>
+
+                {(searchTerm || filterPayment !== "all" || filterDate !== "all") && (
+                  <button
+                    onClick={() => {
+                      setSearchTerm("");
+                      setFilterPayment("all");
+                      setFilterDate("all");
+                    }}
+                    className="text-sm text-[#0C8657] dark:text-[#22C55E] hover:underline"
+                  >
+                    Clear Filters
+                  </button>
+                )}
+              </div>
+
+              {/* Results Count */}
+              <div className="text-sm text-[#5D667E] dark:text-[#B0B0B0]">
+                Showing {filteredSales.length} of {sales.length} transactions
+              </div>
+            </div>
 
             {loading ? (
               <div className="flex items-center justify-center py-12">

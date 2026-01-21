@@ -178,7 +178,7 @@ app.get('/api/products', authenticateUser, async (req, res) => {
 
 app.post('/api/products', authenticateUser, async (req, res) => {
   try {
-    const { barcode, name, description, price, stock_quantity, category } = req.body;
+    const { barcode, name, description, price, stock_quantity, category, image } = req.body;
     const userId = req.user.id;
 
     // Validate required fields
@@ -211,9 +211,22 @@ app.post('/api/products', authenticateUser, async (req, res) => {
       return res.status(400).json({ error: 'Invalid category format' });
     }
 
+    // Validate image if provided
+    if (image) {
+      // Check if image is too large (limit to ~5MB base64)
+      const sizeInBytes = (req.body.image.length * 3) / 4;
+      const sizeInMB = sizeInBytes / (1024 * 1024);
+
+      if (sizeInMB > 5) {
+        return res.status(400).json({ 
+          error: 'Image size too large. Please use an image under 5MB' 
+        });
+      }
+    }
+
     const [result] = await db.execute(
-      `INSERT INTO products (barcode, name, description, price, stock_quantity, category, user_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO products (barcode, name, description, price, stock_quantity, category, image, user_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         sanitize(barcode),
         sanitize(name),
@@ -221,6 +234,7 @@ app.post('/api/products', authenticateUser, async (req, res) => {
         parseFloat(price),
         parseInt(stock_quantity) || 0,
         sanitize(category) || null,
+        sanitize(image) || null,
         userId
       ]
     );
