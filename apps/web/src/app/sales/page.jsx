@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import {
   FileText,
+  Receipt,
   Menu,
   ShoppingCart,
   Package,
@@ -158,7 +159,7 @@ export default function SalesPage() {
             href="/billing"
             className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-[#DFF3EA] dark:hover:bg-[#0C8657]/20 hover:text-[#0C8657] dark:hover:text-[#22C55E] rounded-lg transition-colors"
           >
-            <ShoppingCart size={16} />
+            <Receipt size={16} />
             {sidebarOpen && <span className="font-medium">Billing</span>}
           </a>
 

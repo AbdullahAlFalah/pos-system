@@ -25,6 +25,7 @@ const VALIDATION = {
   name: /^[a-zA-Z\s]{2,100}$/,  // Letters and spaces only, 2-100 chars
   barcode: /^[a-zA-Z0-9-]{1,50}$/,  // Alphanumeric and hyphens, max 50
   productName: /^.{1,200}$/,  // Any characters, max 200
+  productId: /^[a-f0-9]{32}$/, // Any string of numbers and letters (32 hex chars)
   category: /^[a-zA-Z0-9\s-]{1,50}$/,  // Alphanumeric, spaces, hyphens
   price: /^\d+(\.\d{1,2})?$/,  // Decimal with max 2 decimals
   quantity: /^\d+$/,  // Positive integer
@@ -503,7 +504,7 @@ app.post('/api/sales', authenticateUser, async (req, res) => {
 
     // Validate all items
     for (const item of items) {
-      if (!validate('quantity', item.product_id, VALIDATION.quantity)) {
+      if (!validate('quantity', item.product_id, VALIDATION.productId)) {
         return res.status(400).json({ error: 'Invalid product ID in items' });
       }
       if (!validate('quantity', item.quantity, VALIDATION.quantity)) {

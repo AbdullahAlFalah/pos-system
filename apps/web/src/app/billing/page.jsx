@@ -12,6 +12,7 @@ import {
   Menu,
   Package,
   FileText,
+  Receipt,
 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { apiClient } from "@/utils/apiClient";
@@ -217,7 +218,7 @@ export default function BillingPage() {
         <nav className="p-4 space-y-2">
           <a
             href="/"
-            className="flex items-center gap-3 px-3 py-2 bg-[#DFF3EA] dark:bg-[#0C8657]/20 text-[#0C8657] dark:text-[#22C55E] rounded-lg"
+            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-[#DFF3EA] dark:hover:bg-[#0C8657]/20 hover:text-[#0C8657] dark:hover:text-[#22C55E] rounded-lg transition-colors"
           >
             <ShoppingCart size={16} />
             {sidebarOpen && <span className="font-semibold">Dashboard</span>}
@@ -225,9 +226,9 @@ export default function BillingPage() {
 
           <a
             href="/billing"
-            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-[#DFF3EA] dark:hover:bg-[#0C8657]/20 hover:text-[#0C8657] dark:hover:text-[#22C55E] rounded-lg transition-colors"
+            className="flex items-center gap-3 px-3 py-2 bg-[#DFF3EA] dark:bg-[#0C8657]/20 text-[#0C8657] dark:text-[#22C55E] rounded-lg"
           >
-            <ShoppingCart size={16} />
+            <Receipt size={16} />
             {sidebarOpen && <span className="font-medium">Billing</span>}
           </a>
 
@@ -274,7 +275,7 @@ export default function BillingPage() {
           >
             <Menu size={20} />
           </button>
-          <h2 className="text-lg font-semibold">Billing / Checkout</h2>
+          <h2 className="text-lg font-semibold">Billing</h2>
           {scannerActive && (
             <span className="ml-auto text-sm bg-white/20 px-2 py-1 rounded">
               Scanner Active
