@@ -113,16 +113,7 @@ export default function InventoryPage() {
       }
 
       await loadProducts();
-      setShowAddModal(false);
-      setEditingProduct(null);
-      setFormData({
-        barcode: "",
-        name: "",
-        description: "",
-        price: "",
-        stock_quantity: "",
-        category: "",
-      });
+      closeModal();
     } catch (err) {
       console.error("Error saving product:", err);
       setError(err.message);
@@ -187,7 +178,15 @@ export default function InventoryPage() {
             className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-[#DFF3EA] dark:hover:bg-[#0C8657]/20 hover:text-[#0C8657] dark:hover:text-[#22C55E] rounded-lg transition-colors"
           >
             <ShoppingCart size={16} />
-            {sidebarOpen && <span className="font-medium">Checkout</span>}
+            {sidebarOpen && <span className="font-medium">Dashboard</span>}
+          </a>
+
+          <a
+            href="/billing"
+            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-[#DFF3EA] dark:hover:bg-[#0C8657]/20 hover:text-[#0C8657] dark:hover:text-[#22C55E] rounded-lg transition-colors"
+          >
+            <ShoppingCart size={16} />
+            {sidebarOpen && <span className="font-medium">Billing</span>}
           </a>
 
           <a
@@ -299,6 +298,9 @@ export default function InventoryPage() {
                   <table className="w-full">
                     <thead>
                       <tr className="bg-[#DFF3EA] dark:bg-[#0C8657]/20">
+                        <th className="text-left px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
+                          Image
+                        </th>
                         <th className="text-left px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
                           Barcode
                         </th>

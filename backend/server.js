@@ -337,6 +337,24 @@ app.put('/api/products/:id', authenticateUser, async (req, res) => {
       values.push(sanitize(body.category));
     }
 
+    // Add image support
+    if (body.image !== undefined) {
+      // Validate image if provided
+      if (body.image) {
+        // Check if image is too large (limit to ~5MB base64)
+        const sizeInBytes = (body.image.length * 3) / 4;
+        const sizeInMB = sizeInBytes / (1024 * 1024);
+
+        if (sizeInMB > 5) {
+          return res.status(400).json({ 
+            error: 'Image size too large. Please use an image under 5MB' 
+          });
+        }
+      }
+      updates.push('image = ?');
+      values.push(body.image || null);
+    }
+
     if (updates.length === 0) {
       return res.status(400).json({ error: 'No fields to update' });
     }
