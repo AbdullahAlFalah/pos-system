@@ -557,9 +557,9 @@ app.post('/api/sales', authenticateUser, async (req, res) => {
 
       // 3. Record the sale item
       await connection.execute(
-        `INSERT INTO sale_items (sale_id, product_id, quantity, price_at_sale)
-         VALUES (?, ?, ?, ?)`,
-        [saleId, productId, qty, price]
+        `INSERT INTO sale_items (sale_id, product_id, quantity, price_at_sale, user_id)
+         VALUES (?, ?, ?, ?, ?)`,
+        [saleId, productId, qty, price, userId]
       );
     }
 
