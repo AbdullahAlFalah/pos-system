@@ -494,6 +494,9 @@ app.post('/api/sales', authenticateUser, async (req, res) => {
     const { items, payment_method } = req.body;
     const userId = req.user.id;
 
+    console.log("DEBUG: Creating sale with items:", items, "and payment_method:", payment_method);
+    console.log("DEBUG: User ID:", userId);
+
     if (!items || items.length === 0) {
       return res.status(400).json({ error: 'Items are required' });
     }
@@ -529,12 +532,15 @@ app.post('/api/sales', authenticateUser, async (req, res) => {
       [total, payment_method, userId]
     );
     const saleId = saleResult.insertId;
+    console.log(`DEBUG: Created sale with ID: ${saleId} for User ID: ${userId}`);
 
     // 2. Process items atomically
     for (const item of items) {
       const productId = parseInt(item.product_id);
       const qty = parseInt(item.quantity);
       const price = parseFloat(item.price);
+
+      console.log(`DEBUG: Processing item - Product ID: ${productId}, Quantity: ${qty}, Price: ${price}`);
 
       // ATOMIC UPDATE: Only updates if stock is sufficient and belongs to the user
       const [updateResult] = await connection.execute(
