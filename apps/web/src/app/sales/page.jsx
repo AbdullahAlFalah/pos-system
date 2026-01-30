@@ -2,10 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import {
-  FileText,
-  Receipt,
   Menu,
-  ShoppingCart,
   Package,
   Loader2,
   Calendar,
@@ -17,6 +14,7 @@ import {
 import { useNavigate } from "react-router";
 import { apiClient } from "@/utils/apiClient";
 import useUser from "@/utils/useUser";
+import Sidebar from "../../components/Sidebar";
 
 export default function SalesPage() {
   const { user, loading: userLoading } = useUser();
@@ -139,64 +137,7 @@ export default function SalesPage() {
   return (
     <div className="min-h-screen bg-[#F6F8FA] dark:bg-[#121212] flex">
       {/* Sidebar */}
-      <div
-        className={`fixed lg:relative inset-y-0 left-0 z-50 bg-white dark:bg-[#1E1E1E] transition-all duration-300 ${sidebarOpen ? "w-64" : "w-16"} flex-shrink-0 border-r border-[#E4E8EE] dark:border-[#333333] ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
-      >
-        <div className="sticky top-0 left-0 right-0 bg-[#0C8657] dark:bg-[#0C8657] h-14 flex items-center justify-between px-4">
-          <h1 className="text-xl font-semibold text-white mb-0">BillPoint</h1>
-        </div>
-
-        <nav className="p-4 space-y-2">
-          <a
-            href="/"
-            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-[#DFF3EA] dark:hover:bg-[#0C8657]/20 hover:text-[#0C8657] dark:hover:text-[#22C55E] rounded-lg transition-colors"
-          >
-            <ShoppingCart size={16} />
-            {sidebarOpen && <span className="font-medium">Dashboard</span>}
-          </a>
-
-          <a
-            href="/billing"
-            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-[#DFF3EA] dark:hover:bg-[#0C8657]/20 hover:text-[#0C8657] dark:hover:text-[#22C55E] rounded-lg transition-colors"
-          >
-            <Receipt size={16} />
-            {sidebarOpen && <span className="font-medium">Billing</span>}
-          </a>
-
-          <a
-            href="/inventory"
-            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-[#DFF3EA] dark:hover:bg-[#0C8657]/20 hover:text-[#0C8657] dark:hover:text-[#22C55E] rounded-lg transition-colors"
-          >
-            <Package size={16} />
-            {sidebarOpen && <span className="font-medium">Inventory</span>}
-          </a>
-
-          <a
-            href="/sales"
-            className="flex items-center gap-3 px-3 py-2 bg-[#DFF3EA] dark:bg-[#0C8657]/20 text-[#0C8657] dark:text-[#22C55E] rounded-lg"
-          >
-            <FileText size={16} />
-            {sidebarOpen && (
-              <span className="font-semibold">Sales History</span>
-            )}
-          </a>
-        </nav>
-
-        <div className="p-4">
-          <button
-            onClick={async () => {
-              await apiClient.signOut();
-              navigate('/account/signin');
-            }}
-            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors w-full text-left"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            {sidebarOpen && <span className="font-medium">Logout</span>}
-          </button>
-        </div>
-      </div>
+      <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -309,9 +250,15 @@ export default function SalesPage() {
                   Complete your first transaction to see it here
                 </p>
               </div>
+            ) : filteredSales.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-8 text-center">
+                <p className="text-sm text-[#5D667E] dark:text-[#B0B0B0]">
+                  No transactions match your current filters or search.
+                </p>
+              </div>
             ) : (
               <div className="space-y-3">
-                {sales.map((sale, index) => (
+                {filteredSales.map((sale, index) => (
                   <div
                     key={sale.id}
                     className="border border-[#E4E8EE] dark:border-[#333333] rounded-lg overflow-hidden"
@@ -382,7 +329,7 @@ export default function SalesPage() {
                                       </span>
                                     </div>
                                     <div className="text-[#1F2739] dark:text-[#FFFFFF] font-medium">
-                                      $
+                                      <DollarSign size={20} />
                                       {(
                                         parseFloat(item.price_at_sale) *
                                         parseInt(item.quantity)

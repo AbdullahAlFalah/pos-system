@@ -250,7 +250,7 @@ export default function InventoryPage() {
           <div className="bg-white dark:bg-[#1E1E1E] rounded-lg border border-[#E4E8EE] dark:border-[#333333] p-6">
             {/* Header Actions */}
             <div className="flex flex-col sm:flex-row gap-4 mb-6">
-              <div className="flex-1 relative">
+              <div className="flex-1 relative flex items-center">
                 <Search
                   size={18}
                   className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#9DA5BC] dark:text-[#888888]"
@@ -260,16 +260,16 @@ export default function InventoryPage() {
                   placeholder="Search products..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
+                  className="flex-1 pl-10 pr-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
                 />
                 <button
                   onClick={() =>
-                    setScanMode(prev => (prev === "search" ? "idle" : "search"))
+                    setScanMode((prev) => (prev === "search" ? "idle" : "search"))
                   }
-                  className={`px-4 py-2 rounded-lg border font-medium transition-colors ${
+                  className={`ml-3 px-4 py-2 rounded-lg border font-medium transition-colors flex-shrink-0 ${
                     scanMode === "search"
                       ? "bg-[#0C8657] text-white border-[#0C8657]"
-                      : "bg-white dark:bg-[#262626] border-[#E4E8EE] dark:border-[#333333]"
+                      : "bg-transparent dark:bg-transparent border-[#E4E8EE] dark:border-[#333333] text-[#9DA5BC] dark:text-[#888888]"
                   }`}
                 >
                   Scan to Search
