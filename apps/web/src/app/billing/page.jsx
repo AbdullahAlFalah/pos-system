@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   ShoppingCart,
   Plus,
@@ -38,26 +38,46 @@ export default function BillingPage() {
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [processingPayment, setProcessingPayment] = useState(false);
   const [barcodeInput, setBarcodeInput] = useState("");
-  const [scannerActive, setScannerActive] = useState(false);
+  const [scannerStatus, setScannerStatus] = useState({
+    keyboard: false,
+    camera: false,
+  });
+  const scannerActive = scannerStatus.keyboard || scannerStatus.camera; // Maybe useful for later!?
+
+  const videoRef = useRef(null);
 
   useEffect(() => {
     if (user) {
       loadProducts();
       
       // Enable barcode scanner
-      barcodeScanner.enable();
-      setScannerActive(true);
+      barcodeScanner.enableKeyboard();
+      if (videoRef.current) {
+        barcodeScanner.startCamera(videoRef.current);
+      }
+
+      // 🔹 Subscribe to scanner status
+      const unsubscribeStatus = barcodeScanner.subscribeStatus(setScannerStatus);
       
       // Add listener for barcode scans
       barcodeScanner.addListener(handleBarcodeScan);
 
       return () => {
         // Cleanup
+        unsubscribeStatus?.();
         barcodeScanner.removeListener(handleBarcodeScan);
-        barcodeScanner.disable();
+        barcodeScanner.disableKeyboard();
+        barcodeScanner.stopCamera();
       };
     }
   }, [user]);
+
+  useEffect(() => {
+    console.log(
+      `Keyboard Scanner Status: ${scannerStatus.keyboard}, ` +
+      `Camera Scanner Status: ${scannerStatus.camera}`
+    );
+  }, [scannerStatus]);
 
   const loadProducts = async () => {
     try {
@@ -101,12 +121,13 @@ export default function BillingPage() {
     });
   };
 
-  const handleBarcodeScan = async (barcode) => {
+  const handleBarcodeScan = async (barcode, source) => {
     try {
       // Try to find product by barcode
       const product = await apiClient.getProductByBarcode(barcode);
       if (product) {
         addToCart(product);
+        console.log('Scanned:', barcode, 'via', source);
       } else {
         setError(`Product not found for barcode: ${barcode}`);
         setTimeout(() => setError(null), 3000);
@@ -121,7 +142,7 @@ export default function BillingPage() {
   const handleManualBarcodeEntry = (e) => {
     e.preventDefault();
     if (barcodeInput.trim()) {
-      handleBarcodeScan(barcodeInput.trim());
+      barcodeScanner.manualEntry(barcodeInput.trim());
       setBarcodeInput("");
     }
   };
@@ -276,9 +297,27 @@ export default function BillingPage() {
             <Menu size={20} />
           </button>
           <h2 className="text-lg font-semibold">Billing</h2>
-          {scannerActive && (
-            <span className="ml-auto text-sm bg-white/20 px-2 py-1 rounded">
-              Scanner Active
+          {scannerStatus.keyboard && scannerStatus.camera && (
+            <span className="px-2 py-1 rounded bg-white/20 ml-4">
+              Keyboard & Camera Scanners are Active
+            </span>
+          )}
+
+          {scannerStatus.keyboard && (
+            <span className="px-2 py-1 rounded bg-white/20">
+              Only Keyboard Scanner is Active
+            </span>
+          )}
+
+          {scannerStatus.camera && (
+            <span className="px-2 py-1 rounded bg-white/20">
+              Only Camera Scanner is Active
+            </span>
+          )}
+
+          {!scannerStatus.keyboard && !scannerStatus.camera && (
+            <span className="px-2 py-1 rounded bg-white/10 opacity-70">
+              Both Scanners are Inactive
             </span>
           )}
         </header>
@@ -477,6 +516,15 @@ export default function BillingPage() {
                     <DollarSign size={20} />
                     {processingPayment ? "Processing..." : "Complete Sale"}
                   </button>
+
+                  {/* Hidden video element for camera input */}
+                  <video
+                    ref={videoRef}
+                    playsInline
+                    muted
+                    className="hidden"
+                  />
+
                 </div>
               </div>
             </div>

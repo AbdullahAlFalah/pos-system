@@ -24,6 +24,7 @@
 		"@types/babel__core": "^7.20.5",
 		"@vis.gl/react-google-maps": "^0.8.3",
 		"@vitejs/plugin-react": "^4.3.4",
+		"@zxing/browser": "^0.1.5",
 		"autoprefixer": "^10.4.21",
 		"classnames": "^2.5.1",
 		"clean-stack": "^5.2.0",

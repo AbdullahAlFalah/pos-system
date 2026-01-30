@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Package,
   Plus,
@@ -8,9 +8,6 @@ import {
   Pencil,
   Trash2,
   Menu,
-  ShoppingCart,
-  FileText,
-  Receipt,
   X,
   Loader2,
   Upload,
@@ -19,6 +16,8 @@ import {
 import { useNavigate } from "react-router";
 import { apiClient } from "@/utils/apiClient";
 import useUser from "@/utils/useUser";
+import barcodeScanner from "@/utils/barcodeScanner";
+import Sidebar from "@/components/Sidebar";
 
 export default function InventoryPage() {
   const { user, loading: userLoading } = useUser();
@@ -35,6 +34,7 @@ export default function InventoryPage() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [scanMode, setScanMode] = useState("idle"); // "idle" | "add" | "search"
   const [searchTerm, setSearchTerm] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
@@ -48,6 +48,12 @@ export default function InventoryPage() {
     category: "",
     image: "",
   });
+  const [scannerStatus, setScannerStatus] = useState({
+    keyboard: false,
+    camera: false,
+  });
+
+  const videoRef = useRef(null);
 
   const loadProducts = async () => {
       try {
@@ -69,6 +75,30 @@ export default function InventoryPage() {
       loadProducts();
     }
   }, [searchTerm, user]);
+
+  // Scanner Lifecycle: Why scanMode is a dependency?
+  // So behavior switches immediately when user changes mode.
+  useEffect(() => {
+    if (!user) return;
+
+    // Enable scanners
+    barcodeScanner.enableKeyboard();
+    if (videoRef.current) {
+      barcodeScanner.startCamera(videoRef.current);
+    }
+
+    // Subscribe
+    barcodeScanner.addListener(handleBarcodeScan);
+    const unsubscribeStatus =
+      barcodeScanner.subscribeStatus(setScannerStatus);
+
+    return () => {
+      barcodeScanner.removeListener(handleBarcodeScan);
+      unsubscribeStatus?.();
+      barcodeScanner.disableKeyboard();
+      barcodeScanner.stopCamera();
+    };
+  }, [user, scanMode]);
 
   if (userLoading) {
     return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
@@ -151,6 +181,7 @@ export default function InventoryPage() {
   const closeModal = () => {
     setShowAddModal(false);
     setEditingProduct(null);
+    setScanMode("idle");
     setImagePreview(null);
     setFormData({
       barcode: "",
@@ -163,65 +194,32 @@ export default function InventoryPage() {
     });
   };
 
+  const handleBarcodeScan = (barcode, source) => {
+    console.log(`Inventory scan (${scanMode}) via ${source}:`, barcode);
+
+    // OPTION A: Scan to Add
+    if (scanMode === "add") {
+      setShowAddModal(true);
+      setFormData(prev => ({
+        ...prev,
+        barcode,
+      }));
+      return;
+    }
+
+    // OPTION B: Scan to Search
+    if (scanMode === "search") {
+      setSearchTerm(barcode);
+      return;
+    }
+
+    // idle → do nothing
+  };
+
   return (
     <div className="min-h-screen bg-[#F6F8FA] dark:bg-[#121212] flex">
       {/* Sidebar */}
-      <div
-        className={`fixed lg:relative inset-y-0 left-0 z-50 bg-white dark:bg-[#1E1E1E] transition-all duration-300 ${sidebarOpen ? "w-64" : "w-16"} flex-shrink-0 border-r border-[#E4E8EE] dark:border-[#333333] ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
-      >
-        <div className="sticky top-0 left-0 right-0 bg-[#0C8657] dark:bg-[#0C8657] h-14 flex items-center justify-between px-4">
-          <h1 className="text-xl font-semibold text-white mb-0">BillPoint</h1>
-        </div>
-
-        <nav className="p-4 space-y-2">
-          <a
-            href="/"
-            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-[#DFF3EA] dark:hover:bg-[#0C8657]/20 hover:text-[#0C8657] dark:hover:text-[#22C55E] rounded-lg transition-colors"
-          >
-            <ShoppingCart size={16} />
-            {sidebarOpen && <span className="font-medium">Dashboard</span>}
-          </a>
-
-          <a
-            href="/billing"
-            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-[#DFF3EA] dark:hover:bg-[#0C8657]/20 hover:text-[#0C8657] dark:hover:text-[#22C55E] rounded-lg transition-colors"
-          >
-            <Receipt size={16} />
-            {sidebarOpen && <span className="font-medium">Billing</span>}
-          </a>
-
-          <a
-            href="/inventory"
-            className="flex items-center gap-3 px-3 py-2 bg-[#DFF3EA] dark:bg-[#0C8657]/20 text-[#0C8657] dark:text-[#22C55E] rounded-lg"
-          >
-            <Package size={16} />
-            {sidebarOpen && <span className="font-semibold">Inventory</span>}
-          </a>
-
-          <a
-            href="/sales"
-            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-[#DFF3EA] dark:hover:bg-[#0C8657]/20 hover:text-[#0C8657] dark:hover:text-[#22C55E] rounded-lg transition-colors"
-          >
-            <FileText size={16} />
-            {sidebarOpen && <span className="font-medium">Sales History</span>}
-          </a>
-        </nav>
-
-        <div className="p-4">
-          <button
-            onClick={async () => {
-              await apiClient.signOut();
-              navigate('/account/signin');
-            }}
-            className="flex items-center gap-3 px-3 py-2 text-[#5D667E] dark:text-[#B0B0B0] hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400 rounded-lg transition-colors w-full text-left"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            {sidebarOpen && <span className="font-medium">Logout</span>}
-          </button>
-        </div>
-      </div>
+      <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -234,6 +232,11 @@ export default function InventoryPage() {
             <Menu size={20} />
           </button>
           <h2 className="text-lg font-semibold">Inventory Management</h2>
+          {scanMode !== "idle" && (
+            <span className="ml-auto text-sm bg-white/20 px-2 py-1 rounded">
+              Scan Mode: {scanMode === "add" ? "Add Product" : "Search"}
+            </span>
+          )}
         </header>
 
         {/* Content */}
@@ -259,10 +262,25 @@ export default function InventoryPage() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full pl-10 pr-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
                 />
+                <button
+                  onClick={() =>
+                    setScanMode(prev => (prev === "search" ? "idle" : "search"))
+                  }
+                  className={`px-4 py-2 rounded-lg border font-medium transition-colors ${
+                    scanMode === "search"
+                      ? "bg-[#0C8657] text-white border-[#0C8657]"
+                      : "bg-white dark:bg-[#262626] border-[#E4E8EE] dark:border-[#333333]"
+                  }`}
+                >
+                  Scan to Search
+                </button>
               </div>
 
               <button
-                onClick={() => setShowAddModal(true)}
+                onClick={() => {
+                  setScanMode("add");
+                  setShowAddModal(true)
+                }}
                 className="flex items-center justify-center gap-2 px-4 py-2 bg-[#0C8657] dark:bg-[#059669] text-white rounded-lg hover:bg-[#0a6b47] dark:hover:bg-[#047857] active:bg-[#085339] dark:active:bg-[#065f46] transition-colors font-medium"
               >
                 <Plus size={18} />

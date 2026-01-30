@@ -1,46 +1,82 @@
-// Barcode Scanner Utility
-// This utility handles barcode input from USB/Bluetooth barcode scanners
+// Unified Barcode Scanner Utility
+// 1) This utility handles barcode input from USB/Bluetooth barcode scanners:
 // Scanners typically act as keyboard devices and send characters followed by Enter
+// 2) Camera-based scanning (phone camera / webcam)
+// Includes duplicate-scan protection & performance optimizations
+
+import { BrowserMultiFormatReader, BarcodeFormat } from '@zxing/browser';
 
 class BarcodeScanner {
   constructor() {
+    /* ===============================
+     * KEYBOARD SCANNER STATE
+     * =============================== */
     this.buffer = '';
     this.timeout = null;
-    this.listeners = new Set();
-    this.isEnabled = false;
+    this.isKeyboardEnabled = false;
     this.timeoutDuration = 100; // ms - time to wait for complete barcode
+
+    /* ===============================
+     * CAMERA SCANNER STATE
+     * =============================== */
+    this.codeReader = null;
+    this.videoElement = null;
+    this.isCameraActive = false;
+
+    /* ===============================
+     * SOUND EFFECT
+     * =============================== */
+    this.scanSound = new Audio('/sounds/scan.mp3');
+    this.scanSound.volume = 0.5;
+
+    /* ===============================
+     * SHARED STATE
+     * =============================== */
+    this.scanListeners = new Set();
+    this.statusListeners = new Set();
+
+    // Duplicate scan protection (Dedupe within short time window)
+    this.lastScannedCode = null;
+    this.lastScanTime = 0;
+    this.duplicateThreshold = 1500; // ms (ignore same barcode within this window)
   }
 
+  /* ===============================
+   * LISTENER MANAGEMENT
+   * =============================== */
+  // Add the listener for scanned barcodes
+  addListener(callback) {
+    if (typeof callback === 'function') {
+      this.scanListeners.add(callback);
+    }
+  }
+
+  // Remove the listener
+  removeListener(callback) {
+    this.scanListeners.delete(callback);
+  }
+
+  /* ===============================
+   * KEYBOARD SCANNER
+   * =============================== */
   // Start listening for barcode scans
-  enable() {
-    if (this.isEnabled) return;
-    
-    this.isEnabled = true;
+  enableKeyboard() {
+    if (this.isKeyboardEnabled) return;
+    this.isKeyboardEnabled = true;
     document.addEventListener('keypress', this.handleKeyPress);
     console.log('Barcode scanner enabled');
+    this.notifyStatus();
   }
 
   // Stop listening for barcode scans
-  disable() {
-    if (!this.isEnabled) return;
-    
-    this.isEnabled = false;
+  disableKeyboard() {
+    if (!this.isKeyboardEnabled) return;
+    this.isKeyboardEnabled = false;
     document.removeEventListener('keypress', this.handleKeyPress);
     this.buffer = '';
     clearTimeout(this.timeout);
     console.log('Barcode scanner disabled');
-  }
-
-  // Add a listener for scanned barcodes
-  addListener(callback) {
-    if (typeof callback === 'function') {
-      this.listeners.add(callback);
-    }
-  }
-
-  // Remove a listener
-  removeListener(callback) {
-    this.listeners.delete(callback);
+    this.notifyStatus();
   }
 
   // Handle key press events
@@ -64,7 +100,7 @@ class BarcodeScanner {
     // Enter key signifies end of barcode
     if (char === 'Enter') {
       if (this.buffer.length > 0) {
-        this.processBarcode(this.buffer);
+        this.processBarcode(this.buffer, 'keyboard');
         this.buffer = '';
       }
       clearTimeout(this.timeout);
@@ -78,24 +114,100 @@ class BarcodeScanner {
     clearTimeout(this.timeout);
     this.timeout = setTimeout(() => {
       if (this.buffer.length > 0) {
-        this.processBarcode(this.buffer);
+        this.processBarcode(this.buffer, 'keyboard');
         this.buffer = '';
       }
     }, this.timeoutDuration);
   };
 
+  /* ===============================
+   * CAMERA SCANNER
+   * =============================== */
+  async startCamera(videoElement) {
+    if (this.isCameraActive) return;
+    if (!videoElement) {
+      throw new Error('Video element is required to start camera scanner');
+    }
+
+    this.videoElement = videoElement;
+    this.isCameraActive = true;
+    this.notifyStatus();
+
+    // Limit formats to BARCODE ONLY (no QR)
+    this.codeReader = new BrowserMultiFormatReader({
+      formats: [
+        BarcodeFormat.CODE_128,
+        BarcodeFormat.CODE_39,
+        BarcodeFormat.EAN_13,
+        BarcodeFormat.EAN_8,
+        BarcodeFormat.UPC_A,
+        BarcodeFormat.UPC_E,
+      ],
+    });
+
+    try {
+      const devices =
+        await BrowserMultiFormatReader.listVideoInputDevices();
+      const deviceId = devices[0]?.deviceId;
+
+      await this.codeReader.decodeFromVideoDevice(
+        deviceId,
+        videoElement,
+        (result, err) => {
+          if (result) {
+            this.processBarcode(result.getText(), 'camera');
+          }
+        }
+      );
+
+      console.log('Camera barcode scanner started');
+    } catch (err) {
+      console.error('Camera scanner error:', err);
+      this.isCameraActive = false;
+      this.notifyStatus();
+    }
+  }
+
+  stopCamera() {
+    if (!this.isCameraActive) return;
+    this.codeReader?.reset();
+    this.codeReader = null;
+    this.videoElement = null;
+    this.isCameraActive = false;
+    console.log('Camera barcode scanner stopped');
+    this.notifyStatus();
+  }
+
+  /* ===============================
+   * SHARED BARCODE PROCESSING
+   * =============================== */
   // Process the scanned barcode
-  processBarcode(barcode) {
-    const trimmedBarcode = barcode.trim();
-    
-    if (trimmedBarcode.length === 0) return;
+  processBarcode(rawBarcode, source = 'unknown') {
+    const barcode = rawBarcode?.trim();
+    if (!barcode) return;
 
-    console.log('Barcode scanned:', trimmedBarcode);
+    const now = Date.now();
 
-    // Notify all listeners
-    this.listeners.forEach(callback => {
+    // Duplicate scan protection
+    if (
+      barcode === this.lastScannedCode &&
+      now - this.lastScanTime < this.duplicateThreshold
+    ) {
+      return;
+    }
+
+    this.lastScannedCode = barcode;
+    this.lastScanTime = now;
+    console.log(`Barcode scanned (${source}):`, barcode);
+
+    // 🔊 Sound feedback
+    this.scanSound.currentTime = 0;
+    this.scanSound.play().catch(() => {});
+
+    // Notify all scanListeners
+    this.scanListeners.forEach(callback => {
       try {
-        callback(trimmedBarcode);
+        callback(barcode, source);
       } catch (error) {
         console.error('Error in barcode listener:', error);
       }
@@ -109,10 +221,51 @@ class BarcodeScanner {
     }
   }
 
+  /* ===============================
+   * STATUS HELPERS
+   * =============================== */
   // Get current state
-  isActive() {
-    return this.isEnabled;
+  isKeyboardActive() {
+    return this.isKeyboardEnabled;
   }
+
+  isCameraRunning() {
+    return this.isCameraActive;
+  }
+
+  /* ===============================
+   * STATUS SUBSCRIPTIONS
+   * =============================== */
+  notifyStatus() {
+    const status = {
+      keyboard: this.isKeyboardEnabled,
+      camera: this.isCameraActive,
+    };
+
+    this.statusListeners.forEach(cb => {
+      try {
+        cb(status);
+      } catch (err) {
+        console.error('Error in status listener:', err);
+      }
+    });
+  }
+
+  subscribeStatus(callback) {
+    if (typeof callback === 'function') {
+      this.statusListeners.add(callback);
+
+      // Emit current status immediately
+      callback({
+        keyboard: this.isKeyboardEnabled,
+        camera: this.isCameraActive,
+      });
+
+      // Return unsubscribe
+      return () => this.statusListeners.delete(callback);
+    }
+  }
+
 }
 
 // Create singleton instance
