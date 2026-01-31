@@ -148,17 +148,9 @@ class BarcodeScanner {
 
     this.videoElement = videoElement;
 
-    // Limit formats to BARCODE ONLY (no QR)
-    this.codeReader = new BrowserMultiFormatReader({
-      formats: [
-        BarcodeFormat.CODE_128,
-        BarcodeFormat.CODE_39,
-        BarcodeFormat.EAN_13,
-        BarcodeFormat.EAN_8,
-        BarcodeFormat.UPC_A,
-        BarcodeFormat.UPC_E,
-      ],
-    });
+    // Create a BrowserMultiFormatReader with default hints
+    // (passing a plain object caused a hints Map error in the library)
+    this.codeReader = new BrowserMultiFormatReader();
 
     try {
       const devices = await BrowserMultiFormatReader.listVideoInputDevices();
