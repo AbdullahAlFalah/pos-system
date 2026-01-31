@@ -147,8 +147,6 @@ class BarcodeScanner {
     }
 
     this.videoElement = videoElement;
-    this.isCameraActive = true;
-    this.notifyStatus();
 
     // Limit formats to BARCODE ONLY (no QR)
     this.codeReader = new BrowserMultiFormatReader({
@@ -190,6 +188,11 @@ class BarcodeScanner {
       console.log('Camera barcode scanner started (deviceId:', deviceId, ')');
     } catch (err) {
       console.error('Camera scanner error:', err);
+      if (err && err.name === 'NotAllowedError') {
+        console.error('Camera permission denied by user');
+      } else if (err && err.name === 'NotFoundError') {
+        console.error('No camera device found');
+      }
       this.isCameraActive = false;
       this.notifyStatus();
     }

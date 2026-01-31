@@ -49,9 +49,6 @@ export default function BillingPage() {
       
       // Enable barcode scanner
       barcodeScanner.enableKeyboard();
-      if (videoRef.current) {
-        barcodeScanner.startCamera(videoRef.current);
-      }
 
       // 🔹 Subscribe to scanner status
       const unsubscribeStatus = barcodeScanner.subscribeStatus(setScannerStatus);
@@ -455,13 +452,30 @@ export default function BillingPage() {
                     {processingPayment ? "Processing..." : "Complete Sale"}
                   </button>
 
-                  {/* Hidden video element for camera input */}
-                  <video
-                    ref={videoRef}
-                    playsInline
-                    muted
-                    className="hidden"
-                  />
+                  {/* Camera controls & preview */}
+                  <div className="mt-4 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => barcodeScanner.startCamera(videoRef.current)}
+                      className="px-3 py-2 bg-[#0C8657] text-white rounded-lg"
+                    >
+                      Start Camera
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => barcodeScanner.stopCamera()}
+                      className="px-3 py-2 bg-gray-200 dark:bg-[#262626] text-[#1F2739] rounded-lg"
+                    >
+                      Stop Camera
+                    </button>
+                    <video
+                      ref={videoRef}
+                      playsInline
+                      muted
+                      autoPlay
+                      className="w-40 h-28 rounded border ml-2"
+                    />
+                  </div>
 
                 </div>
               </div>
