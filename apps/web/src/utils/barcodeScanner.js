@@ -29,6 +29,21 @@ class BarcodeScanner {
     this.scanSound = new Audio('/sounds/scan.mp3');
     this.scanSound.volume = 0.5;
 
+    // Audio unlock helper — some browsers block audio until user interaction.
+    this._audioUnlocked = false;
+    this.unlockAudioOnce = () => {
+      if (this._audioUnlocked) return;
+      this.scanSound.play().then(() => {
+        // Pause immediately; this "unlocks" future playback in many browsers.
+        this.scanSound.pause();
+        this.scanSound.currentTime = 0;
+        this._audioUnlocked = true;
+        console.log('Barcode scan sound unlocked by user interaction');
+      }).catch(() => {
+        console.debug('Attempt to unlock barcode scan sound failed (autoplay policy)');
+      });
+    };
+
     /* ===============================
      * SHARED STATE
      * =============================== */
@@ -64,6 +79,8 @@ class BarcodeScanner {
     if (this.isKeyboardEnabled) return;
     this.isKeyboardEnabled = true;
     document.addEventListener('keypress', this.handleKeyPress);
+    // Try to unlock audio on first user click (works around autoplay restrictions)
+    document.addEventListener('click', this.unlockAudioOnce, { once: true });
     console.log('Barcode scanner enabled');
     this.notifyStatus();
   }
@@ -146,9 +163,12 @@ class BarcodeScanner {
     });
 
     try {
-      const devices =
-        await BrowserMultiFormatReader.listVideoInputDevices();
-      const deviceId = devices[0]?.deviceId;
+      const devices = await BrowserMultiFormatReader.listVideoInputDevices();
+      console.log('Detected video input devices:', devices);
+      const deviceId = devices && devices.length ? devices[0].deviceId : undefined;
+      if (!deviceId) {
+        console.warn('No specific video device found, using default camera');
+      }
 
       await this.codeReader.decodeFromVideoDevice(
         deviceId,
@@ -157,10 +177,17 @@ class BarcodeScanner {
           if (result) {
             this.processBarcode(result.getText(), 'camera');
           }
+          // Many frames will produce NotFoundException which is normal — only log unexpected errors
+          if (err && err.name && err.name !== 'NotFoundException') {
+            console.error('Camera scan error:', err);
+          }
         }
       );
 
-      console.log('Camera barcode scanner started');
+      // Only mark camera active after decodeFromVideoDevice starts successfully
+      this.isCameraActive = true;
+      this.notifyStatus();
+      console.log('Camera barcode scanner started (deviceId:', deviceId, ')');
     } catch (err) {
       console.error('Camera scanner error:', err);
       this.isCameraActive = false;
@@ -200,9 +227,11 @@ class BarcodeScanner {
     this.lastScanTime = now;
     console.log(`Barcode scanned (${source}):`, barcode);
 
-    // 🔊 Sound feedback
+    // 🔊 Sound feedback (may be blocked by autoplay policies)
     this.scanSound.currentTime = 0;
-    this.scanSound.play().catch(() => {});
+    this.scanSound.play().catch((audioErr) => {
+      console.debug('Barcode scan sound blocked by browser autoplay policy:', audioErr);
+    });
 
     // Notify all scanListeners
     this.scanListeners.forEach(callback => {
