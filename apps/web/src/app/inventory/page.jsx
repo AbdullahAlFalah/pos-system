@@ -83,9 +83,7 @@ export default function InventoryPage() {
 
     // Enable scanners
     barcodeScanner.enableKeyboard();
-    if (videoRef.current) {
-      barcodeScanner.startCamera(videoRef.current);
-    }
+    barcodeScanner.startCamera(videoRef.current);
 
     // Subscribe
     barcodeScanner.addListener(handleBarcodeScan);

@@ -4,7 +4,7 @@
 // 2) Camera-based scanning (phone camera / webcam)
 // Includes duplicate-scan protection & performance optimizations
 
-import { BrowserMultiFormatReader, BarcodeFormat } from '@zxing/browser';
+import { BrowserMultiFormatReader } from '@zxing/browser';
 
 class BarcodeScanner {
   constructor() {
@@ -81,7 +81,7 @@ class BarcodeScanner {
     document.addEventListener('keypress', this.handleKeyPress);
     // Try to unlock audio on first user click (works around autoplay restrictions)
     document.addEventListener('click', this.unlockAudioOnce, { once: true });
-    console.log('Barcode scanner enabled');
+    console.log('Keyboard barcode scanner enabled');
     this.notifyStatus();
   }
 
@@ -92,7 +92,7 @@ class BarcodeScanner {
     document.removeEventListener('keypress', this.handleKeyPress);
     this.buffer = '';
     clearTimeout(this.timeout);
-    console.log('Barcode scanner disabled');
+    console.log('Keyboard barcode scanner disabled');
     this.notifyStatus();
   }
 
@@ -179,6 +179,10 @@ class BarcodeScanner {
       this.notifyStatus();
       console.log('Camera barcode scanner started (deviceId:', deviceId, ')');
     } catch (err) {
+      if (err?.name === "NotFoundException") {
+        // Ignore – happens when no barcode is in frame
+        return;
+      }
       console.error('Camera scanner error:', err);
       if (err && err.name === 'NotAllowedError') {
         console.error('Camera permission denied by user');

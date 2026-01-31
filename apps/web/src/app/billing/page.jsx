@@ -30,7 +30,6 @@ export default function BillingPage() {
   const [cart, setCart] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [processingPayment, setProcessingPayment] = useState(false);
@@ -75,14 +74,11 @@ export default function BillingPage() {
 
   const loadProducts = async () => {
     try {
-      setLoading(true);
       const data = await apiClient.getProducts();
       setProducts(data);
     } catch (err) {
       console.error("Error loading products:", err);
       setError("Failed to load products");
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -242,15 +238,15 @@ export default function BillingPage() {
                 Keyboard & Camera Scanners are Active
               </span>
             ) : scannerStatus.keyboard ? (
-              <span className="px-2 py-1 rounded bg-white/20">
+              <span className="px-2 py-1 rounded bg-white/20 ml-4">
                 Only Keyboard Scanner is Active
               </span>
             ) : scannerStatus.camera ? (
-              <span className="px-2 py-1 rounded bg-white/20">
+              <span className="px-2 py-1 rounded bg-white/20 ml-4">
                 Only Camera Scanner is Active
               </span>
             ) : (
-              <span className="px-2 py-1 rounded bg-white/10 opacity-70">
+              <span className="px-2 py-1 rounded bg-white/20 ml-4">
                 Both Scanners are Inactive
               </span>
             )
@@ -452,29 +448,52 @@ export default function BillingPage() {
                     {processingPayment ? "Processing..." : "Complete Sale"}
                   </button>
 
-                  {/* Camera controls & preview */}
+                  {/* Camera controls */}
                   <div className="mt-4 flex items-center gap-2">
+
+                    {/* Start Camera Button */}
                     <button
                       type="button"
-                      onClick={() => barcodeScanner.startCamera(videoRef.current)}
-                      className="px-3 py-2 bg-[#0C8657] text-white rounded-lg"
+                      onClick={() => {
+                        barcodeScanner.startCamera(videoRef.current);
+                        setScannerStatus((prev) => ({
+                          ...prev,
+                          camera: true,
+                        }));
+                      }}
+                      disabled={scannerStatus.camera}
+                      className={`px-3 py-2 rounded-lg text-white transition
+                        ${
+                          scannerStatus.camera
+                            ? "bg-[#0C8657]/50 cursor-not-allowed"
+                            : "bg-[#0C8657] hover:bg-[#0A6F48]"
+                        }
+                      `}
                     >
                       Start Camera
                     </button>
+                    {/* Stop Camera Button */}
                     <button
                       type="button"
-                      onClick={() => barcodeScanner.stopCamera()}
-                      className="px-3 py-2 bg-gray-200 dark:bg-[#262626] text-[#1F2739] rounded-lg"
+                      onClick={() => {
+                        barcodeScanner.stopCamera();
+                        setScannerStatus((prev) => ({
+                          ...prev,
+                          camera: false,
+                        }));
+                      }}
+                      disabled={!scannerStatus.camera}
+                      className={`px-3 py-2 rounded-lg transition
+                        ${
+                          scannerStatus.camera
+                            ? "bg-red-600 text-white hover:bg-red-700"
+                            : "bg-gray-200 dark:bg-[#262626] text-gray-400 cursor-not-allowed"
+                        }
+                      `}
                     >
                       Stop Camera
                     </button>
-                    <video
-                      ref={videoRef}
-                      playsInline
-                      muted
-                      autoPlay
-                      className="w-40 h-28 rounded border ml-2"
-                    />
+                    
                   </div>
 
                 </div>
