@@ -493,7 +493,10 @@ export default function BillingPage() {
                     >
                       Stop Camera
                     </button>
-                    
+
+                    {/* Hidden Video Element for Camera Scanner */}
+                    <video ref={videoRef} playsInline muted className="hidden" />
+
                   </div>
 
                 </div>

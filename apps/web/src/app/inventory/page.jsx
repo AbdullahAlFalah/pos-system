@@ -577,6 +577,10 @@ export default function InventoryPage() {
           </div>
         </div>
       )}
+
+      {/* Hidden Video Element for Camera Scanner */}
+      <video ref={videoRef} playsInline muted className="hidden" />
+
     </div>
   );
 }
