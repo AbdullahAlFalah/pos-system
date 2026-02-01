@@ -183,11 +183,11 @@ class BarcodeScanner {
         // Ignore – happens when no barcode is in frame
         return;
       }
-      console.error('Camera scanner error:', err);
-      if (err && err.name === 'NotAllowedError') {
-        console.error('Camera permission denied by user');
-      } else if (err && err.name === 'NotFoundError') {
-        console.error('No camera device found');
+      // console.error('Camera scanner error:', err);
+      if (err?.name === 'NotAllowedError') {
+        console.error('Camera permission denied by user:', err);
+      } else if (err?.name === 'NotFoundError') {
+        console.error('No camera device found:', err);
       }
       this.isCameraActive = false;
       this.notifyStatus();
@@ -196,7 +196,13 @@ class BarcodeScanner {
 
   stopCamera() {
     if (!this.isCameraActive) return;
-    this.codeReader?.reset();
+    
+    // Stop decoding
+    const stream = this.videoElement?.srcObject;
+    if (stream instanceof MediaStream) {
+      stream.getTracks().forEach(track => track.stop());
+    }
+
     this.codeReader = null;
     this.videoElement = null;
     this.isCameraActive = false;

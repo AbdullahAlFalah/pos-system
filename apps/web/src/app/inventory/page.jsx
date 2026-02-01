@@ -76,14 +76,32 @@ export default function InventoryPage() {
     }
   }, [searchTerm, user]);
 
-  // Scanner Lifecycle: Why scanMode is a dependency?
-  // So behavior switches immediately when user changes mode.
+  // Camera lifecycle (start once)
+  useEffect(() => {
+    if (!user || !videoRef.current) return;
+
+    barcodeScanner.startCamera(videoRef.current);
+
+    return () => {
+      barcodeScanner.stopCamera();
+    };
+  }, [user]);
+
+  // Keyboard lifecycle (start once)
   useEffect(() => {
     if (!user) return;
 
-    // Enable scanners
     barcodeScanner.enableKeyboard();
-    barcodeScanner.startCamera(videoRef.current);
+
+    return () => {
+      barcodeScanner.disableKeyboard();
+    };
+  }, [user]);
+
+  // Mode-dependent behavior only: Why scanMode is a dependency?
+  // So behavior switches immediately when user changes mode.
+  useEffect(() => {
+    if (!user) return;
 
     // Subscribe
     barcodeScanner.addListener(handleBarcodeScan);
@@ -93,8 +111,6 @@ export default function InventoryPage() {
     return () => {
       barcodeScanner.removeListener(handleBarcodeScan);
       unsubscribeStatus?.();
-      barcodeScanner.disableKeyboard();
-      barcodeScanner.stopCamera();
     };
   }, [user, scanMode]);
 
