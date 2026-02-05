@@ -18,6 +18,7 @@ import { apiClient } from "@/utils/apiClient";
 import useUser from "@/utils/useUser";
 import barcodeScanner from "@/utils/barcodeScanner";
 import Sidebar from "@/components/Sidebar";
+import CameraPreview from "@/components/CameraPreview";
 
 export default function InventoryPage() {
   const { user, loading: userLoading } = useUser();
@@ -421,6 +422,10 @@ export default function InventoryPage() {
               </div>
             )}
           </div>
+
+          {/* Custom Video Element for Camera Scanner */}
+          <CameraPreview ref={videoRef} />
+
         </main>
       </div>
 
@@ -593,9 +598,6 @@ export default function InventoryPage() {
           </div>
         </div>
       )}
-
-      {/* Hidden Video Element for Camera Scanner */}
-      <video ref={videoRef} playsInline muted className="hidden" />
 
     </div>
   );

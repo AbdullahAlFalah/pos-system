@@ -6,7 +6,6 @@ import {
   Package,
   Loader2,
   Calendar,
-  DollarSign,
   ShoppingBag,
   Search,
   Filter,
@@ -329,7 +328,7 @@ export default function SalesPage() {
                                       </span>
                                     </div>
                                     <div className="text-[#1F2739] dark:text-[#FFFFFF] font-medium">
-                                      <DollarSign size={20} /> {( parseFloat(item.price_at_sale) * parseInt(item.quantity) ).toFixed(2)}
+                                      ${( parseFloat(item.price_at_sale) * parseInt(item.quantity) ).toFixed(2)}
                                     </div>
                                   </div>
                                 ),
