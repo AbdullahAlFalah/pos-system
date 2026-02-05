@@ -78,7 +78,7 @@ class BarcodeScanner {
   enableKeyboard() {
     if (this.isKeyboardEnabled) return;
     this.isKeyboardEnabled = true;
-    document.addEventListener('keypress', this.handleKeyPress);
+    document.addEventListener('keydown', this.handleKeyPress);
     // Try to unlock audio on first user click (works around autoplay restrictions)
     document.addEventListener('click', this.unlockAudioOnce, { once: true });
     console.log('Keyboard barcode scanner enabled');
@@ -89,7 +89,7 @@ class BarcodeScanner {
   disableKeyboard() {
     if (!this.isKeyboardEnabled) return;
     this.isKeyboardEnabled = false;
-    document.removeEventListener('keypress', this.handleKeyPress);
+    document.removeEventListener('keydown', this.handleKeyPress);
     this.buffer = '';
     clearTimeout(this.timeout);
     console.log('Keyboard barcode scanner disabled');
@@ -196,6 +196,10 @@ class BarcodeScanner {
 
   stopCamera() {
     if (!this.isCameraActive) return;
+
+    try {
+      this.codeReader?.stopContinuousDecode?.();
+    } catch {}
     
     // Stop decoding
     const stream = this.videoElement?.srcObject;
@@ -214,7 +218,7 @@ class BarcodeScanner {
    * SHARED BARCODE PROCESSING
    * =============================== */
   // Process the scanned barcode
-  processBarcode(rawBarcode, source = 'unknown') {
+  async processBarcode(rawBarcode, source = 'unknown') {
     const barcode = rawBarcode?.trim();
     if (!barcode) return;
 
@@ -228,23 +232,42 @@ class BarcodeScanner {
       return;
     }
 
+    // 📷 Extra throttle for camera (ZXing frame spam)
+    if (source === 'camera' && now - this.lastScanTime < 300) {
+      return;
+    }
+
     this.lastScannedCode = barcode;
     this.lastScanTime = now;
     console.log(`Barcode scanned (${source}):`, barcode);
 
-    // 🔊 Sound feedback (may be blocked by autoplay policies)
-    this.scanSound.currentTime = 0;
-    this.scanSound.play().catch((audioErr) => {
-      console.debug('Barcode scan sound blocked by browser autoplay policy:', audioErr);
-    });
+    // 🔊 Immediate sound feedback (may be blocked by autoplay policies)
+    this._playSound();
+
+    // Yield to Browser before heavy listeners
+    await Promise.resolve();
 
     // Notify all scanListeners
+    this._emitBarcode(barcode, source);
+  }
+
+  /* ===============================
+   * EMISSION HELPERS
+   * =============================== */
+  _emitBarcode(barcode, source) {
     this.scanListeners.forEach(callback => {
       try {
         callback(barcode, source);
       } catch (error) {
         console.error('Error in barcode listener:', error);
       }
+    });
+  }
+
+  _playSound() {
+    this.scanSound.currentTime = 0;
+    this.scanSound.play().catch(err => {
+      console.debug('Barcode scan sound blocked:', err);
     });
   }
 
