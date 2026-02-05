@@ -4,11 +4,8 @@
 // 2) Camera-based scanning (phone camera / webcam)
 // Includes duplicate-scan protection & performance optimizations
 
-import {
-  BrowserMultiFormatReader,
-  BarcodeFormat,
-  DecodeHintType
-} from '@zxing/browser';
+import { BrowserMultiFormatReader, BarcodeFormat } from '@zxing/browser';
+import { DecodeHintType } from '@zxing/library';
 
 // ZXing Hints Configuration
 const hints = new Map();
