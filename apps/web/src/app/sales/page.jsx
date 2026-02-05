@@ -325,15 +325,11 @@ export default function SalesPage() {
                                         {item.product_name || "Unknown Product"}
                                       </span>
                                       <span className="text-[#5D667E] dark:text-[#B0B0B0] ml-2">
-                                        × {item.quantity}
+                                        x {item.quantity}
                                       </span>
                                     </div>
                                     <div className="text-[#1F2739] dark:text-[#FFFFFF] font-medium">
-                                      <DollarSign size={20} />
-                                      {(
-                                        parseFloat(item.price_at_sale) *
-                                        parseInt(item.quantity)
-                                      ).toFixed(2)}
+                                      <DollarSign size={20} /> {( parseFloat(item.price_at_sale) * parseInt(item.quantity) ).toFixed(2)}
                                     </div>
                                   </div>
                                 ),

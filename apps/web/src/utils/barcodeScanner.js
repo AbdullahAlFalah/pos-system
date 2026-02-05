@@ -4,7 +4,22 @@
 // 2) Camera-based scanning (phone camera / webcam)
 // Includes duplicate-scan protection & performance optimizations
 
-import { BrowserMultiFormatReader } from '@zxing/browser';
+import {
+  BrowserMultiFormatReader,
+  BarcodeFormat,
+  DecodeHintType
+} from '@zxing/browser';
+
+// ZXing Hints Configuration
+const hints = new Map();
+hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+  BarcodeFormat.CODE_128,
+  BarcodeFormat.EAN_13,
+  BarcodeFormat.EAN_8,
+  BarcodeFormat.UPC_A,
+  BarcodeFormat.UPC_E,
+  // add QR_CODE if needed
+]);
 
 class BarcodeScanner {
   constructor() {
@@ -150,7 +165,16 @@ class BarcodeScanner {
 
     // Create a BrowserMultiFormatReader with default hints
     // (passing a plain object caused a hints Map error in the library)
-    this.codeReader = new BrowserMultiFormatReader();
+    this.codeReader = new BrowserMultiFormatReader(hints);
+
+    const constraints = {
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+        frameRate: { ideal: 30 },
+      },
+    };
 
     try {
       const devices = await BrowserMultiFormatReader.listVideoInputDevices();
@@ -160,15 +184,15 @@ class BarcodeScanner {
         console.warn('No specific video device found, using default camera');
       }
 
-      await this.codeReader.decodeFromVideoDevice(
-        deviceId,
+      await this.codeReader.decodeFromConstraints(
+        constraints,
         videoElement,
         (result, err) => {
           if (result) {
             this.processBarcode(result.getText(), 'camera');
           }
           // Many frames will produce NotFoundException which is normal — only log unexpected errors
-          if (err && err.name && err.name !== 'NotFoundException') {
+          if (err && !/NotFound/i.test(err.name)) {
             console.error('Camera scan error:', err);
           }
         }
