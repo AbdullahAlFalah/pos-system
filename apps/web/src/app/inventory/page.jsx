@@ -81,7 +81,12 @@ export default function InventoryPage() {
   useEffect(() => {
     if (!user || !videoRef.current) return;
 
-    barcodeScanner.startCamera(videoRef.current);
+    // Depends on the scanMode
+    if (scanMode === "add" || scanMode === "search") {
+      barcodeScanner.startCamera(videoRef.current);
+    } else {
+      barcodeScanner.stopCamera();
+    }
 
     return () => {
       barcodeScanner.stopCamera();
@@ -100,7 +105,6 @@ export default function InventoryPage() {
   }, [user]);
 
   // Mode-dependent behavior only: Why scanMode is a dependency?
-  // So behavior switches immediately when user changes mode.
   useEffect(() => {
     if (!user) return;
 
@@ -113,7 +117,7 @@ export default function InventoryPage() {
       barcodeScanner.removeListener(handleBarcodeScan);
       unsubscribeStatus?.();
     };
-  }, [user, scanMode]);
+  }, [user]);
 
   if (userLoading) {
     return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
@@ -209,7 +213,7 @@ export default function InventoryPage() {
     });
   };
 
-  const handleBarcodeScan = (barcode, source) => {
+  const handleBarcodeScan = React.useCallback((barcode, source) => {
     console.log(`Inventory scan (${scanMode}) via ${source}:`, barcode);
 
     // OPTION A: Scan to Add
@@ -229,7 +233,7 @@ export default function InventoryPage() {
     }
 
     // idle → do nothing
-  };
+  }, [scanMode]);
 
   return (
     <div className="min-h-screen bg-[#F6F8FA] dark:bg-[#121212] flex">
@@ -424,7 +428,9 @@ export default function InventoryPage() {
           </div>
 
           {/* Custom Video Element for Camera Scanner */}
-          <CameraPreview ref={videoRef} />
+          {scanMode !== "idle" && (
+            <CameraPreview ref={videoRef} />     
+          )}
 
         </main>
       </div>

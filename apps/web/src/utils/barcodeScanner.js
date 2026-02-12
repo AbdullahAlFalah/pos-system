@@ -141,13 +141,13 @@ class BarcodeScanner {
   /* ===============================
    * CAMERA SCANNER
    * =============================== */
-  async startCamera(videoElement) {
+  async startCamera(previewContainer) {
     if (this.isCameraActive || this._quaggaRunning) return;
-    if (!videoElement) {
+    if (!previewContainer) {
       throw new Error('Video element is required to start camera scanner');
     }
 
-    this.videoElement = videoElement;
+    this.videoElement = previewContainer;
 
     // New Quagga-based implementation
     return new Promise((resolve, reject) => {
@@ -155,7 +155,7 @@ class BarcodeScanner {
         {
           inputStream: {
             type: 'LiveStream',
-            target: videoElement, // Uses my existing <video>
+            target: previewContainer, // Uses my existing custom comp that is a DIV
             constraints: {
               facingMode: 'environment',
               width: { ideal: 1280 },
