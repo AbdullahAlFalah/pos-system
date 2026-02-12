@@ -4,7 +4,8 @@
 // 2) Camera-based scanning (phone camera / webcam)
 // Includes duplicate-scan protection & performance optimizations
 
-import { BrowserMultiFormatReader } from '@zxing/browser';
+// import { BrowserMultiFormatReader } from '@zxing/browser';
+import Quagga from '@ericblade/quagga2';
 
 class BarcodeScanner {
   constructor() {
@@ -19,7 +20,8 @@ class BarcodeScanner {
     /* ===============================
      * CAMERA SCANNER STATE
      * =============================== */
-    this.codeReader = null;
+    // this.codeReader = null;
+    this._quaggaRunning = false;
     this.videoElement = null;
     this.isCameraActive = false;
 
@@ -61,9 +63,8 @@ class BarcodeScanner {
    * =============================== */
   // Add the listener for scanned barcodes
   addListener(callback) {
-    if (typeof callback === 'function') {
-      this.scanListeners.add(callback);
-    }
+    if (typeof callback !== 'function') return; 
+    this.scanListeners.add(callback);
   }
 
   // Remove the listener
@@ -141,85 +142,85 @@ class BarcodeScanner {
    * CAMERA SCANNER
    * =============================== */
   async startCamera(videoElement) {
-    if (this.isCameraActive) return;
+    if (this.isCameraActive || this._quaggaRunning) return;
     if (!videoElement) {
       throw new Error('Video element is required to start camera scanner');
     }
 
     this.videoElement = videoElement;
 
-    // Create a BrowserMultiFormatReader with default hints
-    // (passing a plain object caused a hints Map error in the library)
-    this.codeReader = new BrowserMultiFormatReader();
-
-    const constraints = {
-      video: {
-        facingMode: { ideal: 'environment' },
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-        frameRate: { ideal: 30 },
-      },
-    };
-
-    try {
-      const devices = await BrowserMultiFormatReader.listVideoInputDevices();
-      console.log('Detected video input devices:', devices);
-      const deviceId = devices && devices.length ? devices[0].deviceId : undefined;
-      if (!deviceId) {
-        console.warn('No specific video device found, using default camera');
-      }
-
-      await this.codeReader.decodeFromConstraints(
-        constraints,
-        videoElement,
-        (result, err) => {
-          if (result) {
-            this.processBarcode(result.getText(), 'camera');
+    // New Quagga-based implementation
+    return new Promise((resolve, reject) => {
+      Quagga.init(
+        {
+          inputStream: {
+            type: 'LiveStream',
+            target: videoElement, // Uses my existing <video>
+            constraints: {
+              facingMode: 'environment',
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+          },
+          locate: true,
+          decoder: {
+            readers: [
+              'code_128_reader',
+              'ean_reader',
+              'ean_8_reader',
+              'upc_reader',
+              'upc_e_reader',
+            ],
+          },
+        },
+        err => {
+          if (err) {
+            console.error('Quagga init failed:', err);
+            this.isCameraActive = false;
+            this._quaggaRunning = false;
+            this.notifyStatus();
+            reject(err);
+            return;
           }
-          // Many frames will produce NotFoundException which is normal — only log unexpected errors
-          if (err && !/NotFound/i.test(err.name)) {
-            console.error('Camera scan error:', err);
-          }
+
+          // ✅ Attach listener ONCE
+          Quagga.offDetected(this._handleQuaggaDetect);
+          Quagga.onDetected(this._handleQuaggaDetect);
+
+          Quagga.start();
+          this._quaggaRunning = true;
+          this.isCameraActive = true;
+          this.notifyStatus();
+
+          console.log('Camera barcode scanner started (Quagga)');
+          resolve();
         }
       );
 
-      // Only mark camera active after decodeFromVideoDevice starts successfully
-      this.isCameraActive = true;
-      this.notifyStatus();
-      console.log('Camera barcode scanner started (deviceId:', deviceId, ')');
-    } catch (err) {
-      if (err?.name === "NotFoundException") {
-        // Ignore – happens when no barcode is in frame
-        return;
-      }
-      // console.error('Camera scanner error:', err);
-      if (err?.name === 'NotAllowedError') {
-        console.error('Camera permission denied by user:', err);
-      } else if (err?.name === 'NotFoundError') {
-        console.error('No camera device found:', err);
-      }
-      this.isCameraActive = false;
-      this.notifyStatus();
-    }
+    });
   }
 
   stopCamera() {
-    if (!this.isCameraActive) return;
+    if (!this._quaggaRunning) return;
 
     try {
-      this.codeReader?.stopContinuousDecode?.();
-    } catch {}
-    
-    // Stop decoding
+      Quagga.offDetected(this._handleQuaggaDetect);
+      Quagga.stop();
+    } catch (err) {
+      console.warn('Quagga stop warning:', err);
+    }
+
+    // Stop media tracks manually (important)
     const stream = this.videoElement?.srcObject;
-    if (stream instanceof MediaStream) {
+    if (stream && stream instanceof MediaStream) {
       stream.getTracks().forEach(track => track.stop());
     }
 
-    this.codeReader = null;
-    this.videoElement = null;
+    this._quaggaRunning = false;
     this.isCameraActive = false;
-    console.log('Camera barcode scanner stopped');
+    this.videoElement = null;
+
+    console.log('Camera barcode scanner stopped (Quagga)');
     this.notifyStatus();
   }
 
@@ -263,6 +264,14 @@ class BarcodeScanner {
   /* ===============================
    * EMISSION HELPERS
    * =============================== */
+  _handleQuaggaDetect = (data) => {
+    const code = data?.codeResult?.code;
+    if (!code) return;
+
+    // Let YOUR logic decide duplicates / throttling
+    this.processBarcode(code, 'camera');
+  }
+
   _emitBarcode(barcode, source) {
     this.scanListeners.forEach(callback => {
       try {
