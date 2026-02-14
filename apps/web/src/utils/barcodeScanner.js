@@ -99,34 +99,52 @@ class BarcodeScanner {
 
   // Handle key press events
   handleKeyPress = (e) => {
-    // Ignore if user is typing in an input field (unless it's a barcode input field)
     const target = e.target;
-    const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
-    const isBarcodeInput = target.dataset?.barcodeInput === 'true';
+    const isBarcodeInput =
+      target instanceof HTMLElement &&
+      target.dataset?.barcodeInput === 'true';
     
-    if (isInput && !isBarcodeInput) {
+    // Ignore EVERYTHING unless it's the barcode input
+    if (!isBarcodeInput) {
       return;
     }
 
-    // Prevent default for barcode input
-    if (isBarcodeInput) {
-      e.preventDefault();
+    const key = e.key;
+
+    // First: Ignore modifier & non-character keys
+    if (
+      key === 'Shift' ||
+      key === 'Alt' ||
+      key === 'Control' ||
+      key === 'Meta' ||
+      key === 'Tab' ||
+      key === 'Escape' ||
+      key === 'Backspace' ||
+      key === 'ArrowUp' ||
+      key === 'ArrowDown' ||
+      key === 'ArrowLeft' ||
+      key === 'ArrowRight' ||
+      key.length !== 1 && key !== 'Enter'
+    ) {
+      return;
     }
 
-    const char = e.key;
+    // Second: Enter key signifies end of barcode
+    if (key === 'Enter') {
+      // Prevent default for barcode input
+      e.preventDefault(); // Stop form submit/newline
 
-    // Enter key signifies end of barcode
-    if (char === 'Enter') {
       if (this.buffer.length > 0) {
         this.processBarcode(this.buffer, 'keyboard');
         this.buffer = '';
       }
+
       clearTimeout(this.timeout);
       return;
     }
 
-    // Add character to buffer
-    this.buffer += char;
+    // Third: Add normal character to buffer
+    this.buffer += key;
 
     // Reset timeout
     clearTimeout(this.timeout);

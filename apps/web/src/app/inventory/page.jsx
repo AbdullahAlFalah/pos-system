@@ -91,7 +91,7 @@ export default function InventoryPage() {
     return () => {
       barcodeScanner.stopCamera();
     };
-  }, [user]);
+  }, [user, scanMode]);
 
   // Keyboard lifecycle (start once)
   useEffect(() => {
