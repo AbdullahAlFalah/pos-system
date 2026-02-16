@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, use } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Package,
   Plus,
@@ -75,35 +75,6 @@ export default function InventoryPage() {
     }
   }, [searchTerm, user]);
 
-  // Camera lifecycle (start once)
-  useEffect(() => {
-    // Wait until auth is resolved
-    if (userLoading) return;
-
-    // If no user, make sure camera is stopped
-    if (!user) {
-      console.log(`User: ${user}`);
-      barcodeScanner.stopCamera();
-      return;
-    }
-
-    if (!videoRef.current) {
-      console.warn("Video ref not set, cannot start camera");
-      return;
-    }
-
-    // Depends on the scanMode
-    if (scanMode === "add" || scanMode === "search") {
-      barcodeScanner.startCamera(videoRef.current);
-    } else {
-      barcodeScanner.stopCamera();
-    }
-
-    return () => {
-      barcodeScanner.stopCamera();
-    };
-  }, [userLoading, user, scanMode]);
-
   // Keyboard lifecycle (start once)
   useEffect(() => {
     if (!user) return;
@@ -128,7 +99,7 @@ export default function InventoryPage() {
       barcodeScanner.removeListener(handleBarcodeScan);
       unsubscribeStatus?.();
     };
-  }, [user]);
+  }, [user, handleBarcodeScan]);
 
   if (userLoading) {
     return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
@@ -439,8 +410,58 @@ export default function InventoryPage() {
           </div>
 
           {/* Custom Video Element for Camera Scanner */}
-          {scanMode !== "idle" && (
-            <CameraPreview ref={videoRef} />     
+          {/* Camera controls */}
+          {scanMode === "idle" && (
+            <div className="mt-6 p-4 bg-white dark:bg-[#1E1E1E] rounded-lg border border-[#E4E8EE] dark:border-[#333333]">
+              <CameraPreview ref={videoRef} />
+
+              <div className="mt-4 flex items-center gap-2">
+                {/* Start Camera Button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    barcodeScanner.startCamera(videoRef.current);
+                    setScannerStatus((prev) => ({
+                      ...prev,
+                      camera: true,
+                    }));
+                  }}
+                  disabled={scannerStatus.camera}
+                  className={`px-3 py-2 rounded-lg text-white transition
+                    ${
+                      scannerStatus.camera
+                        ? "bg-[#0C8657]/50 cursor-not-allowed"
+                        : "bg-[#0C8657] hover:bg-[#0A6F48]"
+                    }
+                  `}
+                >
+                  Start Camera
+                </button>
+
+                {/* Stop Camera Button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    barcodeScanner.stopCamera();
+                    setScannerStatus((prev) => ({
+                      ...prev,
+                      camera: false,
+                    }));
+                  }}
+                  disabled={!scannerStatus.camera}
+                  className={`px-3 py-2 rounded-lg transition
+                    ${
+                      scannerStatus.camera
+                        ? "bg-red-600 text-white hover:bg-red-700"
+                        : "bg-gray-200 dark:bg-[#262626] text-gray-400 cursor-not-allowed"
+                    }
+                  `}
+                >
+                  Stop Camera
+                </button>
+              </div>
+
+            </div>
           )}
 
         </main>

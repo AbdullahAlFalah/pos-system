@@ -475,6 +475,7 @@ export default function BillingPage() {
                     >
                       Start Camera
                     </button>
+                    
                     {/* Stop Camera Button */}
                     <button
                       type="button"
