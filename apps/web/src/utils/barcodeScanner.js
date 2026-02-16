@@ -311,7 +311,8 @@ class BarcodeScanner {
   // Manual barcode entry
   manualEntry(barcode) {
     if (barcode && barcode.trim().length > 0) {
-      this.processBarcode(barcode.trim());
+      this.processBarcode(barcode.trim(), 'keyboard');
+      this.buffer = ''; // Clear buffer after manual entry as well
     }
   }
 

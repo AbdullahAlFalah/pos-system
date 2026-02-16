@@ -79,25 +79,27 @@ export default function InventoryPage() {
 
   // Camera lifecycle (start once)
   useEffect(() => {
-    if (!userLoading) {
-      console.log(`User loading: ${userLoading}`);
-      return;
-    }
+    // Wait until auth is resolved
+    if (userLoading) return;
+
+    // If no user, make sure camera is stopped
     if (!user) {
       console.log(`User: ${user}`);
+      barcodeScanner.stopCamera();
       return;
     }
+
     if (!videoRef.current) {
       console.warn("Video ref not set, cannot start camera");
       return;
     }
 
     // Depends on the scanMode
-    // if (scanMode === "add" || scanMode === "search") {
-    //   barcodeScanner.startCamera(videoRef.current);
-    // } else {
-    //   barcodeScanner.stopCamera();
-    // }
+    if (scanMode === "add" || scanMode === "search") {
+      barcodeScanner.startCamera(videoRef.current);
+    } else {
+      barcodeScanner.stopCamera();
+    }
 
     return () => {
       barcodeScanner.stopCamera();
