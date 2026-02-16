@@ -79,7 +79,14 @@ export default function InventoryPage() {
 
   // Camera lifecycle (start once)
   useEffect(() => {
-    if (!user || !videoRef.current) return;
+    if (!user) {
+      console.log(`User, ${user} and userLoading, ${userLoading}`);
+      return;
+    }
+    if (!videoRef.current) {
+      console.warn("Video ref not set, cannot start camera");
+      return;
+    }
 
     // Depends on the scanMode
     if (scanMode === "add" || scanMode === "search") {

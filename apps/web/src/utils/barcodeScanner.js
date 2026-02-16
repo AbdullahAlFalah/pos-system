@@ -15,7 +15,7 @@ class BarcodeScanner {
     this.buffer = '';
     this.timeout = null;
     this.isKeyboardEnabled = false;
-    this.timeoutDuration = 100; // ms - time to wait for complete barcode
+    this.timeoutDuration = 150; // ms - time to wait for complete barcode
 
     /* ===============================
      * CAMERA SCANNER STATE
@@ -100,18 +100,14 @@ class BarcodeScanner {
   // Handle key press events
   handleKeyPress = (e) => {
     const target = e.target;
+
     const isBarcodeInput =
       target instanceof HTMLElement &&
       target.dataset?.barcodeInput === 'true';
-    
-    // Ignore EVERYTHING unless it's the barcode input
-    if (!isBarcodeInput) {
-      return;
-    }
 
     const key = e.key;
 
-    // First: Ignore modifier & non-character keys
+    // First: Ignore modifier / navigation keys bc that can NEVER be barcode data
     if (
       key === 'Shift' ||
       key === 'Alt' ||
@@ -120,40 +116,41 @@ class BarcodeScanner {
       key === 'Tab' ||
       key === 'Escape' ||
       key === 'Backspace' ||
-      key === 'ArrowUp' ||
-      key === 'ArrowDown' ||
-      key === 'ArrowLeft' ||
-      key === 'ArrowRight' ||
-      key.length !== 1 && key !== 'Enter'
+      key.startsWith('Arrow') ||
+      /^F\d+$/.test(key) // F1–F12 ONLY
     ) {
       return;
     }
 
-    // Second: Enter key signifies end of barcode
+    // Second: Enter key signifies submission of barcode (manual OR scanner)
     if (key === 'Enter') {
-      // Prevent default for barcode input
-      e.preventDefault(); // Stop form submit/newline
-
-      if (this.buffer.length > 0) {
+      // Only process if buffer has content (prevents accidental submits)
+      if (this.buffer.length >= 6) {
+        // Prevent form submit only if inside barcode input
+        if (isBarcodeInput) {
+          // Prevent default for barcode input
+          e.preventDefault(); // Stop form submit/newline
+        }
+        // Process the accumulated barcode (from scanner or manual entry)
         this.processBarcode(this.buffer, 'keyboard');
-        this.buffer = '';
       }
 
-      clearTimeout(this.timeout);
+      this.buffer = '';
       return;
     }
 
-    // Third: Add normal character to buffer
-    this.buffer += key;
+    // Third: Ignore non-character keys (Only accept real characters)
+    if (key.length !== 1) return;
 
-    // Reset timeout
-    clearTimeout(this.timeout);
-    this.timeout = setTimeout(() => {
-      if (this.buffer.length > 0) {
-        this.processBarcode(this.buffer, 'keyboard');
-        this.buffer = '';
-      }
-    }, this.timeoutDuration);
+    // Fourth: IMPORTANT only collect chars if:
+    // - user is typing inbarcode input (manual)
+    // - OR scanner (not focused on input)
+    if (!isBarcodeInput && document.activeElement !== document.body) {
+      return;
+    }
+
+    // Fifth: Add normal character to buffer (Accumulate characters)
+    this.buffer += key;
   };
 
   /* ===============================
