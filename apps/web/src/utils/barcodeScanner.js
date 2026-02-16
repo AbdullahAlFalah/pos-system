@@ -115,10 +115,14 @@ class BarcodeScanner {
       key === 'Meta' ||
       key === 'Tab' ||
       key === 'Escape' ||
-      key === 'Backspace' ||
+      key === 'Space' ||
       key.startsWith('Arrow') ||
       /^F\d+$/.test(key) // F1–F12 ONLY
     ) {
+      return;
+    }
+    if (key === 'Backspace') {
+      this.buffer = this.buffer.slice(0, -1); // Remove last char from buffer
       return;
     }
 

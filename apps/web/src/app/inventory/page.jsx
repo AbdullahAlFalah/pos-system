@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, use } from "react";
 import {
   Package,
   Plus,
@@ -79,8 +79,12 @@ export default function InventoryPage() {
 
   // Camera lifecycle (start once)
   useEffect(() => {
+    if (userLoading) {
+      console.log(`User loading: ${userLoading}`);
+      return;
+    }
     if (!user) {
-      console.log(`User, ${user} and userLoading, ${userLoading}`);
+      console.log(`User: ${user}`);
       return;
     }
     if (!videoRef.current) {
@@ -98,7 +102,7 @@ export default function InventoryPage() {
     return () => {
       barcodeScanner.stopCamera();
     };
-  }, [user, scanMode]);
+  }, [userLoading, user, scanMode]);
 
   // Keyboard lifecycle (start once)
   useEffect(() => {
