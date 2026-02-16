@@ -282,7 +282,14 @@ export default function BillingPage() {
                         type="text"
                         placeholder="Scan or enter barcode..."
                         value={barcodeInput}
-                        onChange={(e) => setBarcodeInput(e.target.value)}
+                        onChange={(e) => 
+                          {
+                            setBarcodeInput(e.target.value);
+                            // Clear buffer on manual input that is on this button not on Enter key press 
+                            // On Enter the buffer will be cleared in the handleManualBarcodeEntry function
+                            barcodeScanner.buffer = '';
+                          }
+                          }
                         data-barcode-input="true"
                         className="w-full pl-10 pr-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
                       />

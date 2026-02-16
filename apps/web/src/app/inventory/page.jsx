@@ -79,7 +79,7 @@ export default function InventoryPage() {
 
   // Camera lifecycle (start once)
   useEffect(() => {
-    if (userLoading) {
+    if (!userLoading) {
       console.log(`User loading: ${userLoading}`);
       return;
     }
@@ -93,11 +93,11 @@ export default function InventoryPage() {
     }
 
     // Depends on the scanMode
-    if (scanMode === "add" || scanMode === "search") {
-      barcodeScanner.startCamera(videoRef.current);
-    } else {
-      barcodeScanner.stopCamera();
-    }
+    // if (scanMode === "add" || scanMode === "search") {
+    //   barcodeScanner.startCamera(videoRef.current);
+    // } else {
+    //   barcodeScanner.stopCamera();
+    // }
 
     return () => {
       barcodeScanner.stopCamera();
