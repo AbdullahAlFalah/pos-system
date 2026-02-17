@@ -86,6 +86,28 @@ export default function InventoryPage() {
     };
   }, [user]);
 
+  const handleBarcodeScan = React.useCallback((barcode, source) => {
+    console.log(`Inventory scan (${scanMode}) via ${source}:`, barcode);
+
+    // OPTION A: Scan to Add
+    if (scanMode === "add") {
+      setShowAddModal(true);
+      setFormData(prev => ({
+        ...prev,
+        barcode,
+      }));
+      return;
+    }
+
+    // OPTION B: Scan to Search
+    if (scanMode === "search") {
+      setSearchTerm(barcode);
+      return;
+    }
+
+    // idle → do nothing
+  }, [scanMode]);
+
   // Mode-dependent behavior only: Why scanMode is a dependency?
   useEffect(() => {
     if (!user) return;
@@ -194,28 +216,6 @@ export default function InventoryPage() {
       image: "",
     });
   };
-
-  const handleBarcodeScan = React.useCallback((barcode, source) => {
-    console.log(`Inventory scan (${scanMode}) via ${source}:`, barcode);
-
-    // OPTION A: Scan to Add
-    if (scanMode === "add") {
-      setShowAddModal(true);
-      setFormData(prev => ({
-        ...prev,
-        barcode,
-      }));
-      return;
-    }
-
-    // OPTION B: Scan to Search
-    if (scanMode === "search") {
-      setSearchTerm(barcode);
-      return;
-    }
-
-    // idle → do nothing
-  }, [scanMode]);
 
   return (
     <div className="min-h-screen bg-[#F6F8FA] dark:bg-[#121212] flex">
