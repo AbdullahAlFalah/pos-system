@@ -438,7 +438,7 @@ export default function InventoryPage() {
             <div className="my-6 p-6 bg-[#0C8657]/5 border-2 border-dashed border-[#0C8657]/30 rounded-2xl animate-in fade-in zoom-in duration-300">
               <div className="flex flex-col md:flex-row gap-6 items-center">
 
-                <div className="relative w-full md:w-80 aspect-video bg-black rounded-xl overflow-hidden shadow-2xl ring-4 ring-white dark:ring-[#1E1E1E]">
+                <div className="relative w-full md:w-80 bg-black rounded-xl overflow-hidden shadow-2xl ring-4 ring-white dark:ring-[#1E1E1E]">
                   <CameraPreview ref={videoRef} />
 
                   <div className="absolute inset-0 border-2 border-[#0C8657] m-8 rounded opacity-50 animate-pulse" />
@@ -553,7 +553,7 @@ export default function InventoryPage() {
               </div>
                 
               {scannerStatus.camera && (
-                <div className="aspect-video bg-black rounded-lg overflow-hidden relative mb-3">
+                <div className="bg-black rounded-lg overflow-hidden relative mb-3">
                   <CameraPreview ref={videoRef} />
                   <div className="absolute inset-0 border-2 border-[#0C8657] m-6 opacity-30 animate-pulse pointer-events-none" />
                 </div>
