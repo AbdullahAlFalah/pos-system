@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Package,
   Plus,
@@ -33,11 +33,16 @@ export default function InventoryPage() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [scanMode, setScanMode] = useState("idle"); // "idle" | "add" | "search"
+
+  // Search state
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  const [scanMode, setScanMode] = useState("idle"); // "idle" | "add" | "search"
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
+
   const [formData, setFormData] = useState({
     barcode: "",
     name: "",
@@ -54,10 +59,19 @@ export default function InventoryPage() {
 
   const videoRef = useRef(null);
 
-  const loadProducts = async () => {
+  // Search Debounce Logic
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch(searchTerm);
+    }, 500); // 500ms delay
+    return () => clearTimeout(handler);
+  }, [searchTerm]);
+
+  // Load products whenever debounced search term changes
+  const loadProducts = useCallback( async () => {
       try {
         setLoading(true);
-        const params = searchTerm ? { search: searchTerm } : {};
+        const params = debouncedSearch ? { search: debouncedSearch } : {};
         const data = await apiClient.getProducts(params);
         setProducts(data);
         setError(null);
@@ -67,69 +81,62 @@ export default function InventoryPage() {
       } finally {
         setLoading(false);
       }
-  };
+  }, [debouncedSearch]);
 
   useEffect(() => {
     if (user) {
       loadProducts();
     }
-  }, [searchTerm, user]);
+  }, [user, loadProducts]);
 
-  // Keyboard lifecycle (start once)
-  useEffect(() => {
-    if (!user) return;
-
-    barcodeScanner.enableKeyboard();
-
-    return () => {
-      barcodeScanner.disableKeyboard();
-    };
-  }, [user]);
-
-  const handleBarcodeScan = React.useCallback((barcode, source) => {
+  const handleBarcodeScan = useCallback((barcode, source) => {
     console.log(`Inventory scan (${scanMode}) via ${source}:`, barcode);
 
     // OPTION A: Scan to Add
     if (scanMode === "add") {
+      setFormData(prev => ({ ...prev, barcode })); // Pre-fill barcode in form
       setShowAddModal(true);
-      setFormData(prev => ({
-        ...prev,
-        barcode,
-      }));
-      return;
-    }
-
-    // OPTION B: Scan to Search
-    if (scanMode === "search") {
+    } else if (scanMode === "search") {
+      // OPTION B: Scan to Search
       setSearchTerm(barcode);
-      return;
+      setDebouncedSearch(barcode); // Immediate search without debounce for better UX
+      // Automatically stop camera and go idle after a successful search scan
+      barcodeScanner.stopCamera();
+      setScanMode("idle"); // Reset to idle after search
     }
 
     // idle → do nothing
   }, [scanMode]);
 
-  // Mode-dependent behavior only: Why scanMode is a dependency?
+  // Mode-dependent behavior only
   useEffect(() => {
     if (!user) return;
 
     // Subscribe
+    barcodeScanner.enableKeyboard();
     barcodeScanner.addListener(handleBarcodeScan);
-    const unsubscribeStatus =
-      barcodeScanner.subscribeStatus(setScannerStatus);
+    const unsubscribeStatus = barcodeScanner.subscribeStatus(setScannerStatus);
 
     return () => {
+      barcodeScanner.disableKeyboard();
       barcodeScanner.removeListener(handleBarcodeScan);
       unsubscribeStatus?.();
+      barcodeScanner.stopCamera(); // Safety cleanup
     };
   }, [user, handleBarcodeScan]);
 
-  if (userLoading) {
-    return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
-  }
+  // --- Handlers ---
+  const handleStartCamera = () => {
+    if (videoRef.current) {
+      barcodeScanner.startCamera(videoRef.current);
+      setScannerStatus(prev => ({ ...prev, camera: true }));
+    }
+  };
 
-  if (!user) {
-    return null; // Will redirect
-  }
+  const handleStopCamera = () => {
+    barcodeScanner.stopCamera();
+    setScannerStatus(prev => ({ ...prev, camera: false }));
+  };
 
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
@@ -186,6 +193,12 @@ export default function InventoryPage() {
     }
   };
 
+  const openAddModal = () => {
+    setScanMode("add");
+    setShowAddModal(true);
+    // Camera is NOT started automatically; user clicks a button in modal if they want visual scan
+  };
+
   const openEditModal = (product) => {
     setEditingProduct(product);
     setFormData({
@@ -217,6 +230,14 @@ export default function InventoryPage() {
     });
   };
 
+  if (userLoading) {
+    return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+  }
+
+  if (!user) {
+    return null; // Will redirect
+  }
+
   return (
     <div className="min-h-screen bg-[#F6F8FA] dark:bg-[#121212] flex">
       {/* Sidebar */}
@@ -224,6 +245,7 @@ export default function InventoryPage() {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
+
         {/* Header */}
         <header className="bg-[#0C8657] dark:bg-[#0C8657] h-14 flex items-center px-4 sm:px-6 text-white sticky top-0 z-30">
           <button
@@ -279,8 +301,7 @@ export default function InventoryPage() {
 
               <button
                 onClick={() => {
-                  setScanMode("add");
-                  setShowAddModal(true)
+                  openAddModal();
                 }}
                 className="flex items-center justify-center gap-2 px-4 py-2 bg-[#0C8657] dark:bg-[#059669] text-white rounded-lg hover:bg-[#0a6b47] dark:hover:bg-[#047857] active:bg-[#085339] dark:active:bg-[#065f46] transition-colors font-medium"
               >
@@ -411,63 +432,44 @@ export default function InventoryPage() {
 
           {/* Custom Video Element for Camera Scanner */}
           {/* Camera controls */}
-          {scanMode === "idle" && (
-            <div className="mt-6 p-4 bg-white dark:bg-[#1E1E1E] rounded-lg border border-[#E4E8EE] dark:border-[#333333]">
-              <CameraPreview ref={videoRef} />
+          {scanMode === "search" && (
+            <div className="my-6 p-6 bg-[#0C8657]/5 border-2 border-dashed border-[#0C8657]/30 rounded-2xl animate-in fade-in zoom-in duration-300">
+              <div className="flex flex-col md:flex-row gap-6 items-center">
 
-              <div className="mt-4 flex items-center gap-2">
-                {/* Start Camera Button */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    barcodeScanner.startCamera(videoRef.current);
-                    setScannerStatus((prev) => ({
-                      ...prev,
-                      camera: true,
-                    }));
-                  }}
-                  disabled={scannerStatus.camera}
-                  className={`px-3 py-2 rounded-lg text-white transition
-                    ${
-                      scannerStatus.camera
-                        ? "bg-[#0C8657]/50 cursor-not-allowed"
-                        : "bg-[#0C8657] hover:bg-[#0A6F48]"
-                    }
-                  `}
-                >
-                  Start Camera
-                </button>
+                <div className="relative w-full md:w-80 aspect-video bg-black rounded-xl overflow-hidden shadow-2xl ring-4 ring-white dark:ring-[#1E1E1E]">
+                  <CameraPreview ref={videoRef} />
 
-                {/* Stop Camera Button */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    barcodeScanner.stopCamera();
-                    setScannerStatus((prev) => ({
-                      ...prev,
-                      camera: false,
-                    }));
-                  }}
-                  disabled={!scannerStatus.camera}
-                  className={`px-3 py-2 rounded-lg transition
-                    ${
-                      scannerStatus.camera
-                        ? "bg-red-600 text-white hover:bg-red-700"
-                        : "bg-gray-200 dark:bg-[#262626] text-gray-400 cursor-not-allowed"
-                    }
-                  `}
-                >
-                  Stop Camera
-                </button>
+                  <div className="absolute inset-0 border-2 border-[#0C8657] m-8 rounded opacity-50 animate-pulse" />
+                  {!scannerStatus.camera && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-gray-900/90 text-white text-xs">
+                      Camera Offline
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex-1 space-y-3 text-center md:text-left">
+                  <h3 className="text-[#0C8657] font-bold flex items-center gap-2 justify-center md:justify-start">
+                    <ScanLine size={20} /> Point Camera at Barcode
+                  </h3>
+                  <p className="text-sm text-gray-500 max-w-xs">Scan an item to instantly filter your inventory list.</p>
+                  <div className="flex gap-2 justify-center md:justify-start">
+                    {!scannerStatus.camera ? (
+                      <button onClick={handleStartCamera} className="px-4 py-2 bg-[#0C8657] text-white rounded-lg text-sm font-bold">Start Camera</button>
+                    ) : (
+                      <button onClick={handleStopCamera} className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-bold">Stop Camera</button>
+                    )}
+                    <button onClick={() => setScanMode("idle")} className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg text-sm">Cancel</button>
+                  </div>
+                </div>
+
               </div>
-
             </div>
           )}
 
         </main>
       </div>
 
-      {/* Add/Edit Modal */}
+      {/* Add/Edit Modal with internal camera */}
       {showAddModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 z-50 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-[#1E1E1E] rounded-lg border border-[#E4E8EE] dark:border-[#333333] p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
@@ -537,6 +539,23 @@ export default function InventoryPage() {
                   className="w-full px-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
                 />
               </div>
+
+              {/* CAMERA SECTION INSIDE MODAL */}
+              <div className="flex items-center justify-between mb-3">
+                <label className="text-sm font-bold text-gray-600 flex items-center gap-2"><Camera size={16}/> Barcode Scanner</label>
+                  {!scannerStatus.camera ? (
+                    <button type="button" onClick={handleStartCamera} className="text-xs bg-[#0C8657] text-white px-3 py-1 rounded-full font-bold">Open Camera</button>
+                  ) : (
+                    <button type="button" onClick={handleStopCamera} className="text-xs bg-red-600 text-white px-3 py-1 rounded-full font-bold">Close Camera</button>
+                  )}
+              </div>
+                
+              {scannerStatus.camera && (
+                <div className="aspect-video bg-black rounded-lg overflow-hidden relative mb-3">
+                  <CameraPreview ref={videoRef} />
+                  <div className="absolute inset-0 border-2 border-[#0C8657] m-6 opacity-30 animate-pulse pointer-events-none" />
+                </div>
+              )}
 
               <div>
                 <label className="block text-sm font-medium text-[#5D667E] dark:text-[#B0B0B0] mb-2">
