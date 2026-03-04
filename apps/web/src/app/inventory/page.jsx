@@ -10,6 +10,8 @@ import {
   Loader2,
   Upload,
   Image as ImageIcon,
+  Camera,
+  ScanLine,
 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { apiClient } from "@/utils/apiClient";
