@@ -3,16 +3,15 @@ import { forwardRef } from "react";
 const CameraPreview = forwardRef(function CameraPreview(_, ref) {
   return (
     <div
-      className="relative w-full max-w-md aspect-video bg-black rounded-lg overflow-hidden"
+      ref={ref}
+      className="
+        relative w-full max-w-md aspect-video bg-black rounded-lg overflow-hidden
+        [&>video]:w-full [&>video]:h-full [&>video]:object-cover
+      "
     >
-      <video
-        ref={ref}
-        autoPlay
-        playsInline
-        muted
-        /* object-cover ensures the video fills the box without black bars */
-        className="w-full h-full object-cover" 
-      />
+      {/* If Quagga injects its own video, the CSS selector above ([&>video]) 
+         will force that injected video to fill the black area. 
+      */}
     </div>
   );
 });
