@@ -451,6 +451,12 @@ export default function BillingPage() {
                     {processingPayment ? "Processing..." : "Complete Sale"}
                   </button>
 
+                  {/* Custom Video Element for Camera Scanner */}
+                  <p className="text-white text-small my-4">
+                    Camera Preview:
+                  </p>
+                  <CameraPreview ref={videoRef} />
+
                   {/* Camera controls */}
                   <div className="mt-4 flex items-center gap-2">
 
@@ -499,9 +505,6 @@ export default function BillingPage() {
                     </button>
 
                   </div>
-
-                  {/* Custom Video Element for Camera Scanner */}
-                  <CameraPreview ref={videoRef} />
 
                 </div>
               </div>

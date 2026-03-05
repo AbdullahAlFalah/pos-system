@@ -3,12 +3,16 @@ import { forwardRef } from "react";
 const CameraPreview = forwardRef(function CameraPreview(_, ref) {
   return (
     <div
-      ref={ref}
-      className="relative w-full max-w-md aspect-video bg-black rounded-lg overflow-hidden mt-4"
+      className="relative w-full max-w-md aspect-video bg-black rounded-lg overflow-hidden"
     >
-      <p className="relative z-10 text-white text-sm">
-        Camera Preview:
-      </p>
+      <video
+        ref={ref}
+        autoPlay
+        playsInline
+        muted
+        /* object-cover ensures the video fills the box without black bars */
+        className="w-full h-full object-cover" 
+      />
     </div>
   );
 });

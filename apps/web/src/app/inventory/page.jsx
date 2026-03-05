@@ -129,10 +129,16 @@ export default function InventoryPage() {
 
   // --- Handlers ---
   const handleStartCamera = () => {
-    if (videoRef.current) {
-      barcodeScanner.startCamera(videoRef.current);
-      setScannerStatus(prev => ({ ...prev, camera: true }));
-    }
+    // 1. Toggle status to true so the <CameraPreview /> is rendered to the DOM
+    setScannerStatus(prev => ({ ...prev, camera: true }));
+
+    // 2. Use a tiny delay to give React time to mount the video element
+    setTimeout(() => {
+      if (videoRef.current) {
+        barcodeScanner.startCamera(videoRef.current);
+        
+      }
+    }, 100);
   };
 
   const handleStopCamera = () => {
@@ -217,6 +223,9 @@ export default function InventoryPage() {
   };
 
   const closeModal = () => {
+    barcodeScanner.stopCamera(); // safety cleanup 
+    setScannerStatus(prev => ({ ...prev, camera: false }));
+    
     setShowAddModal(false);
     setEditingProduct(null);
     setScanMode("idle");
