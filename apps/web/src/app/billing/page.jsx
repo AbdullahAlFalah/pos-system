@@ -25,7 +25,7 @@ export default function BillingPage() {
     }
   }, [user, userLoading, navigate]);
 
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [cart, setCart] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [products, setProducts] = useState([]);
@@ -218,7 +218,11 @@ export default function BillingPage() {
   return (
     <div className="min-h-screen bg-[#F6F8FA] dark:bg-[#121212] flex">
       {/* Sidebar */}
-      <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+      <Sidebar 
+        sidebarOpen={sidebarOpen} 
+        setSidebarOpen={setSidebarOpen}
+        logoText="BillPoint"
+      />
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -231,25 +235,24 @@ export default function BillingPage() {
             <Menu size={20} />
           </button>
           <h2 className="text-lg font-semibold">Billing</h2>
-          {
-            scannerStatus.keyboard && scannerStatus.camera ? (
-              <span className="px-2 py-1 rounded bg-white/20 ml-4">
-                Keyboard & Camera Scanners are Active
+          {/* Responsive Scanner Status */}
+          <div className="ml-auto sm:ml-4 flex items-center overflow-hidden">
+            <span className="px-2 py-1 rounded bg-white/20 text-xs sm:text-sm font-medium whitespace-nowrap">
+              {/* Mobile Text (Hidden on sm and up) */}
+              <span className="sm:hidden">
+                {scannerStatus.keyboard && scannerStatus.camera ? "Dual Active" :
+                scannerStatus.keyboard ? "KB Active" :
+                scannerStatus.camera ? "Cam Active" : "Inactive"}
               </span>
-            ) : scannerStatus.keyboard ? (
-              <span className="px-2 py-1 rounded bg-white/20 ml-4">
-                Only Keyboard Scanner is Active
+              
+              {/* Desktop Text (Hidden on mobile) */}
+              <span className="hidden sm:inline">
+                {scannerStatus.keyboard && scannerStatus.camera ? "Keyboard & Camera Scanners Active" :
+                scannerStatus.keyboard ? "Only Keyboard Scanner Active" :
+                scannerStatus.camera ? "Only Camera Scanner Active" : "Both Scanners Inactive"}
               </span>
-            ) : scannerStatus.camera ? (
-              <span className="px-2 py-1 rounded bg-white/20 ml-4">
-                Only Camera Scanner is Active
-              </span>
-            ) : (
-              <span className="px-2 py-1 rounded bg-white/20 ml-4">
-                Both Scanners are Inactive
-              </span>
-            )
-          }
+            </span>
+          </div>
         </header>
 
         {/* Content */}

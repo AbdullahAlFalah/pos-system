@@ -9,7 +9,7 @@ import {
 import { useNavigate, useLocation } from "react-router";
 import { apiClient } from "@/utils/apiClient";
 
-export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
+export default function Sidebar({ sidebarOpen, setSidebarOpen, logoText = "Dynamic Bar Logo" }) {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -43,27 +43,27 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen }) {
       >
         {/* Logo */}
         <div className="h-14 flex items-center px-4 bg-[#0C8657] text-white font-semibold text-xl">
-          BillPoint
+          {logoText}
         </div>
 
         {/* Nav */}
         <nav className="p-4 space-y-2">
-          <a href="/" className={linkClass("/")}>
+          <a href="/" className={linkClass("/")} onClick={() => setSidebarOpen(false)}>
             <ShoppingCart size={16} />
             <span className="font-medium">Dashboard</span>
           </a>
 
-          <a href="/billing" className={linkClass("/billing")}>
+          <a href="/billing" className={linkClass("/billing")} onClick={() => setSidebarOpen(false)}>
             <Receipt size={16} />
             <span className="font-medium">Billing</span>
           </a>
 
-          <a href="/inventory" className={linkClass("/inventory")}>
+          <a href="/inventory" className={linkClass("/inventory")} onClick={() => setSidebarOpen(false)}>
             <Package size={16} />
             <span className="font-medium">Inventory</span>
           </a>
 
-          <a href="/sales" className={linkClass("/sales")}>
+          <a href="/sales" className={linkClass("/sales")} onClick={() => setSidebarOpen(false)}>
             <FileText size={16} />
             <span className="font-medium">Sales History</span>
           </a>

@@ -31,7 +31,7 @@ export default function InventoryPage() {
     }
   }, [user, userLoading, navigate]);
 
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -252,7 +252,11 @@ export default function InventoryPage() {
   return (
     <div className="min-h-screen bg-[#F6F8FA] dark:bg-[#121212] flex">
       {/* Sidebar */}
-      <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+      <Sidebar 
+        sidebarOpen={sidebarOpen} 
+        setSidebarOpen={setSidebarOpen} 
+        logoText="Inventory Manager"
+      />
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -284,30 +288,37 @@ export default function InventoryPage() {
           <div className="bg-white dark:bg-[#1E1E1E] rounded-lg border border-[#E4E8EE] dark:border-[#333333] p-6">
             {/* Header Actions */}
             <div className="flex flex-col sm:flex-row gap-4 mb-6">
-              <div className="flex-1 relative flex items-center">
-                <Search
-                  size={18}
-                  className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#9DA5BC] dark:text-[#888888]"
-                />
-                <input
-                  type="text"
-                  placeholder="Search products..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="flex-1 pl-10 pr-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
-                />
+              <div className="flex-1 flex flex-col xs:flex-row gap-2 sm:gap-3 relative">
+
+                <div className="relative flex-1">
+                  <Search
+                    size={18}
+                    className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#9DA5BC] dark:text-[#888888]"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Search products..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
+                  />
+                </div>
+
                 <button
                   onClick={() =>
                     setScanMode((prev) => (prev === "search" ? "idle" : "search"))
                   }
-                  className={`ml-3 px-4 py-2 rounded-lg border font-medium transition-colors flex-shrink-0 ${
+                  className={`px-4 py-2 rounded-lg border font-medium transition-colors flex-shrink-0 whitespace-nowrap text-sm sm:text-base ${
                     scanMode === "search"
                       ? "bg-[#0C8657] text-white border-[#0C8657]"
                       : "bg-transparent dark:bg-transparent border-[#E4E8EE] dark:border-[#333333] text-[#9DA5BC] dark:text-[#888888]"
                   }`}
                 >
-                  Scan to Search
+                  {/* Shorten text on tiny screens if needed, or keep it consistent */}
+                  <span className="xs:hidden">Scan</span>
+                  <span className="hidden xs:inline">Scan to Search</span>
                 </button>
+
               </div>
 
               <button

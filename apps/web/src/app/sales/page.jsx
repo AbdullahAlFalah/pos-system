@@ -24,7 +24,7 @@ export default function SalesPage() {
     }
   }, [user, userLoading, navigate]);
 
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sales, setSales] = useState([]);
   const [filteredSales, setFilteredSales] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -134,7 +134,11 @@ export default function SalesPage() {
   return (
     <div className="min-h-screen bg-[#F6F8FA] dark:bg-[#121212] flex">
       {/* Sidebar */}
-      <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+      <Sidebar 
+        sidebarOpen={sidebarOpen} 
+        setSidebarOpen={setSidebarOpen}
+        logoText="Sales History"
+      />
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
