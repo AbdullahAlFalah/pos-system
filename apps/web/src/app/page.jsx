@@ -58,11 +58,11 @@ export default function Page() {
       <header className="bg-white shadow">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center py-6">
-            <h1 className="text-3xl font-bold text-gray-900">POS System</h1>
+            <h1 className="lg:text-3xl sm:text-xl text-lg font-bold text-gray-900">POS System</h1>
             <nav className="space-x-4">
-              <Link to="/inventory" className="text-blue-600 hover:text-blue-800">Inventory</Link>
-              <Link to="/sales" className="text-blue-600 hover:text-blue-800">Sales</Link>
-              <Link to="/account/signin" className="text-blue-600 hover:text-blue-800">Sign In</Link>
+              <Link to="/inventory" className="lg:text-xl sm:text-lg text-sm text-blue-600 hover:text-blue-800">Inventory</Link>
+              <Link to="/sales" className="lg:text-xl sm:text-lg text-sm text-blue-600 hover:text-blue-800">Sales</Link>
+              <Link to="/account/signin" className="lg:text-xl sm:text-lg text-sm text-blue-600 hover:text-blue-800">Sign In</Link>
             </nav>
           </div>
         </div>
