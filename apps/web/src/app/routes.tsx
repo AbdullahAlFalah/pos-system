@@ -5,6 +5,7 @@ import SalesPage from './sales/page';
 import BillingPage from './billing/page';
 import SignInPage from './account/signin/page';
 import SignUpPage from './account/signup/page';
+import NotFound from './not-found/page';
 
 export default [
   {
@@ -17,6 +18,9 @@ export default [
       { path: 'sales', element: <SalesPage /> },
       { path: 'account/signin', element: <SignInPage /> },
       { path: 'account/signup', element: <SignUpPage /> },
+
+      // Catch-all route here
+      { path: '*', element: <NotFound /> },
     ],
   },
 ];
