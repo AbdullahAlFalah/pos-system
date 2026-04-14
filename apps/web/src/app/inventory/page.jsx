@@ -151,11 +151,18 @@ export default function InventoryPage() {
     if (file) {
       // Check file size (max 2MB)
       if (file.size > 2 * 1024 * 1024) {
+        // 1. Set the error so it's visible on the main page
         setError("Image size must be less than 2MB");
-        setTimeout(() => setError(null), 3000);
+        // IMPORTANT: Reset the input value!
+        // 2. Reset the input so the event fires again if they pick the same file
+        e.target.value = "";
+        // 3. Close the modal using your existing function so on smaller screens the user can see the error message
+        closeModal();
         return;
       }
 
+      // If valid, clear any previous errors should be done first before processing the image
+      setError(null);
       const reader = new FileReader();
       reader.onloadend = () => {
         const base64String = reader.result;
@@ -553,6 +560,7 @@ export default function InventoryPage() {
                 </label>
                 <input
                   type="text"
+                  maxLength={50}
                   required
                   value={formData.barcode}
                   onChange={(e) =>
