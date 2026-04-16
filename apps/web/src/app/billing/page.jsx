@@ -254,7 +254,7 @@ export default function BillingPage() {
             /* 1. Show this while checking the database: LOADING STATE */
             <div className="flex items-center justify-center h-64 text-[#5D667E] dark:text-[#B0B0B0]">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#0C8657] mr-3"></div>
-              Loading User Data...
+              Loading Data...
             </div>
           ) : !user ? (
             /* 2. Show this if loading finished but no user was found */

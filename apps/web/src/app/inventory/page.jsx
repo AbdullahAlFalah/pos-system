@@ -248,14 +248,6 @@ export default function InventoryPage() {
     });
   };
 
-  if (userLoading) {
-    return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
-  }
-
-  if (!user) {
-    return null; // Will redirect
-  }
-
   return (
     <div className="min-h-screen bg-[#F6F8FA] dark:bg-[#121212] flex">
       {/* Sidebar */}
@@ -286,215 +278,231 @@ export default function InventoryPage() {
 
         {/* Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          {error && (
-            <div className="mb-4 p-4 bg-[#FEF2F2] dark:bg-[#EF4444]/20 border border-[#FCA5A5] dark:border-[#EF4444]/30 text-[#E95D5D] dark:text-[#EF4444] rounded-lg">
-              {error}
+
+          {userLoading ? (
+            /* 1. Show this while checking the database: LOADING STATE */
+            <div className="flex items-center justify-center h-64 text-[#5D667E] dark:text-[#B0B0B0]">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#0C8657] mr-3"></div>
+              Loading Data...
             </div>
-          )}
-
-          <div className="bg-white dark:bg-[#1E1E1E] rounded-lg border border-[#E4E8EE] dark:border-[#333333] p-6">
-            {/* Header Actions */}
-            <div className="flex flex-col sm:flex-row gap-4 mb-6">
-              <div className="flex-1 flex flex-col xs:flex-row gap-2 sm:gap-3 relative">
-
-                <div className="relative flex-1">
-                  <Search
-                    size={18}
-                    className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#9DA5BC] dark:text-[#888888]"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Search products..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
-                  />
-                </div>
-
-                <button
-                  onClick={() =>
-                    setScanMode((prev) => (prev === "search" ? "idle" : "search"))
-                  }
-                  className={`px-4 py-2 rounded-lg border font-medium transition-colors flex-shrink-0 whitespace-nowrap text-sm sm:text-base ${
-                    scanMode === "search"
-                      ? "bg-[#0C8657] text-white border-[#0C8657]"
-                      : "bg-transparent dark:bg-transparent border-[#E4E8EE] dark:border-[#333333] text-[#9DA5BC] dark:text-[#888888]"
-                  }`}
-                >
-                  {/* Shorten text on tiny screens if needed, or keep it consistent */}
-                  <span className="xs:hidden">Scan</span>
-                  <span className="hidden xs:inline">Scan to Search</span>
-                </button>
-
-              </div>
-
-              <button
-                onClick={() => {
-                  openAddModal();
-                }}
-                className="flex items-center justify-center gap-2 px-4 py-2 bg-[#0C8657] dark:bg-[#059669] text-white rounded-lg hover:bg-[#0a6b47] dark:hover:bg-[#047857] active:bg-[#085339] dark:active:bg-[#065f46] transition-colors font-medium"
-              >
-                <Plus size={18} />
-                <span>Add Product</span>
-              </button>
+          ) : !user ? (
+            /* 2. Show this if loading finished but no user was found */
+            <div className="flex items-center justify-center h-64 text-[#5D667E] dark:text-[#B0B0B0]">
+              Redirecting to login...
             </div>
-
-            {/* Products Table */}
-            {loading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2
-                  size={48}
-                  className="text-[#0C8657] dark:text-[#22C55E] animate-spin"
-                />
-              </div>
-            ) : products.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-center">
-                <Package
-                  size={48}
-                  className="text-[#9DA5BC] dark:text-[#888888] mb-4"
-                />
-                <h3 className="text-lg font-medium text-[#1F2739] dark:text-[#FFFFFF] mb-2">
-                  No products found
-                </h3>
-                <p className="text-[#5D667E] dark:text-[#B0B0B0] text-sm mb-4">
-                  {searchTerm
-                    ? "Try a different search term"
-                    : "Add your first product to get started"}
-                </p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto -mx-6 sm:mx-0">
-                <div className="min-w-[800px] px-6 sm:px-0">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="bg-[#DFF3EA] dark:bg-[#0C8657]/20">
-                        <th className="text-left px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
-                          Image
-                        </th>
-                        <th className="text-left px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
-                          Barcode
-                        </th>
-                        <th className="text-left px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
-                          Name
-                        </th>
-                        <th className="text-left px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
-                          Category
-                        </th>
-                        <th className="text-right px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
-                          Price
-                        </th>
-                        <th className="text-right px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
-                          Stock
-                        </th>
-                        <th className="w-24"></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {products.map((product, index) => (
-                        <tr
-                          key={product.id}
-                          className={
-                            index % 2 === 1
-                              ? "bg-[#F7FAFC] dark:bg-[#262626]"
-                              : "bg-white dark:bg-[#1E1E1E]"
-                          }
-                        >
-                          <td className="px-4 py-4">
-                            {product.image ? (
-                              <img
-                                src={product.image}
-                                alt={product.name}
-                                className="w-12 h-12 object-cover rounded"
-                              />
-                            ) : (
-                              <div className="w-12 h-12 bg-[#F7FAFC] dark:bg-[#262626] rounded flex items-center justify-center">
-                                <ImageIcon size={20} className="text-[#9DA5BC] dark:text-[#888888]" />
-                              </div>
-                            )}
-                          </td>
-                          <td className="px-4 py-4 text-sm text-[#5D667E] dark:text-[#B0B0B0]">
-                            {product.barcode}
-                          </td>
-                          <td className="px-4 py-4">
-                            <div className="text-sm font-medium text-[#1F2739] dark:text-[#FFFFFF]">
-                              {product.name}
-                            </div>
-                            {product.description && (
-                              <div className="text-xs text-[#9DA5BC] dark:text-[#888888] mt-1">
-                                {product.description}
-                              </div>
-                            )}
-                          </td>
-                          <td className="px-4 py-4 text-sm text-[#5D667E] dark:text-[#B0B0B0]">
-                            {product.category || "-"}
-                          </td>
-                          <td className="px-4 py-4 text-sm font-medium text-[#1F2739] dark:text-[#FFFFFF] text-right">
-                            ${parseFloat(product.price).toFixed(2)}
-                          </td>
-                          <td className="px-4 py-4 text-sm text-[#1F2739] dark:text-[#FFFFFF] text-right">
-                            {product.stock_quantity}
-                          </td>
-                          <td className="px-4 py-4">
-                            <div className="flex items-center gap-2">
-                              <button
-                                onClick={() => openEditModal(product)}
-                                className="p-2 bg-[#E9F6F1] dark:bg-[#0C8657]/20 border border-[#84D3A8] dark:border-[#22C55E]/30 text-[#0C8657] dark:text-[#22C55E] rounded-lg hover:bg-[#84D3A8] dark:hover:bg-[#22C55E] hover:text-white transition-colors"
-                              >
-                                <Pencil size={14} />
-                              </button>
-                              <button
-                                onClick={() => handleDelete(product.id)}
-                                className="p-2 bg-[#FEF2F2] dark:bg-[#EF4444]/20 border border-[#FCA5A5] dark:border-[#EF4444]/30 text-[#E95D5D] dark:text-[#EF4444] rounded-lg hover:bg-[#FCA5A5] dark:hover:bg-[#EF4444] hover:text-white transition-colors"
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+          ) : (
+            /* ACTUAL CONTENT */
+            <>
+              {error && (
+                <div className="mb-4 p-4 bg-[#FEF2F2] dark:bg-[#EF4444]/20 border border-[#FCA5A5] dark:border-[#EF4444]/30 text-[#E95D5D] dark:text-[#EF4444] rounded-lg">
+                  {error}
                 </div>
-              </div>
-            )}
-          </div>
+              )}
 
-          {/* Custom Video Element for Camera Scanner */}
-          {/* Camera controls */}
-          {scanMode === "search" && (
-            <div className="my-6 p-6 bg-[#0C8657]/5 border-2 border-dashed border-[#0C8657]/30 rounded-2xl animate-in fade-in zoom-in duration-300">
-              <div className="flex flex-col md:flex-row gap-6 items-center">
+              <div className="bg-white dark:bg-[#1E1E1E] rounded-lg border border-[#E4E8EE] dark:border-[#333333] p-6">
+                {/* Header Actions */}
+                <div className="flex flex-col sm:flex-row gap-4 mb-6">
+                  <div className="flex-1 flex flex-col xs:flex-row gap-2 sm:gap-3 relative">
 
-                <div className="relative w-full md:w-80 bg-black rounded-xl overflow-hidden shadow-2xl ring-4 ring-white dark:ring-[#1E1E1E]">
-                  <CameraPreview ref={videoRef} />
-
-                  <div className="absolute inset-0 border-2 border-[#0C8657] m-8 rounded opacity-50 animate-pulse" />
-                  {!scannerStatus.camera && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-gray-900/90 text-white text-xs">
-                      Camera Offline
+                    <div className="relative flex-1">
+                      <Search
+                        size={18}
+                        className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#9DA5BC] dark:text-[#888888]"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Search products..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full pl-10 pr-4 py-2 border border-[#E4E8EE] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#1F2739] dark:text-[#FFFFFF] rounded-lg focus:outline-none focus:border-[#0C8657] dark:focus:border-[#22C55E] focus:ring-2 focus:ring-[#0C8657]/20 dark:focus:ring-[#22C55E]/20"
+                      />
                     </div>
-                  )}
+
+                    <button
+                      onClick={() =>
+                        setScanMode((prev) => (prev === "search" ? "idle" : "search"))
+                      }
+                      className={`px-4 py-2 rounded-lg border font-medium transition-colors flex-shrink-0 whitespace-nowrap text-sm sm:text-base ${
+                        scanMode === "search"
+                          ? "bg-[#0C8657] text-white border-[#0C8657]"
+                          : "bg-transparent dark:bg-transparent border-[#E4E8EE] dark:border-[#333333] text-[#9DA5BC] dark:text-[#888888]"
+                      }`}
+                    >
+                      {/* Shorten text on tiny screens if needed, or keep it consistent */}
+                      <span className="xs:hidden">Scan</span>
+                      <span className="hidden xs:inline">Scan to Search</span>
+                    </button>
+
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      openAddModal();
+                    }}
+                    className="flex items-center justify-center gap-2 px-4 py-2 bg-[#0C8657] dark:bg-[#059669] text-white rounded-lg hover:bg-[#0a6b47] dark:hover:bg-[#047857] active:bg-[#085339] dark:active:bg-[#065f46] transition-colors font-medium"
+                  >
+                    <Plus size={18} />
+                    <span>Add Product</span>
+                  </button>
                 </div>
 
-                <div className="flex-1 space-y-3 text-center md:text-left">
-                  <h3 className="text-[#0C8657] font-bold flex items-center gap-2 justify-center md:justify-start">
-                    <ScanLine size={20} /> Point Camera at Barcode
-                  </h3>
-                  <p className="text-sm text-gray-500 max-w-xs">Scan an item to instantly filter your inventory list.</p>
-                  <div className="flex gap-2 justify-center md:justify-start">
-                    {!scannerStatus.camera ? (
-                      <button onClick={handleStartCamera} className="px-4 py-2 bg-[#0C8657] text-white rounded-lg text-sm font-bold">Start Camera</button>
-                    ) : (
-                      <button onClick={handleStopCamera} className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-bold">Stop Camera</button>
-                    )}
-                    <button onClick={() => setScanMode("idle")} className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg text-sm">Cancel</button>
+                {/* Products Table */}
+                {loading ? (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2
+                      size={48}
+                      className="text-[#0C8657] dark:text-[#22C55E] animate-spin"
+                    />
+                  </div>
+                ) : products.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <Package
+                      size={48}
+                      className="text-[#9DA5BC] dark:text-[#888888] mb-4"
+                    />
+                    <h3 className="text-lg font-medium text-[#1F2739] dark:text-[#FFFFFF] mb-2">
+                      No products found
+                    </h3>
+                    <p className="text-[#5D667E] dark:text-[#B0B0B0] text-sm mb-4">
+                      {searchTerm
+                        ? "Try a different search term"
+                        : "Add your first product to get started"}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto -mx-6 sm:mx-0">
+                    <div className="min-w-[800px] px-6 sm:px-0">
+                      <table className="w-full">
+                        <thead>
+                          <tr className="bg-[#DFF3EA] dark:bg-[#0C8657]/20">
+                            <th className="text-left px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
+                              Image
+                            </th>
+                            <th className="text-left px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
+                              Barcode
+                            </th>
+                            <th className="text-left px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
+                              Name
+                            </th>
+                            <th className="text-left px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
+                              Category
+                            </th>
+                            <th className="text-right px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
+                              Price
+                            </th>
+                            <th className="text-right px-4 py-3 text-xs font-semibold text-[#5D667E] dark:text-[#B0B0B0] uppercase tracking-wider">
+                              Stock
+                            </th>
+                            <th className="w-24"></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {products.map((product, index) => (
+                            <tr
+                              key={product.id}
+                              className={
+                                index % 2 === 1
+                                  ? "bg-[#F7FAFC] dark:bg-[#262626]"
+                                  : "bg-white dark:bg-[#1E1E1E]"
+                              }
+                            >
+                              <td className="px-4 py-4">
+                                {product.image ? (
+                                  <img
+                                    src={product.image}
+                                    alt={product.name}
+                                    className="w-12 h-12 object-cover rounded"
+                                  />
+                                ) : (
+                                  <div className="w-12 h-12 bg-[#F7FAFC] dark:bg-[#262626] rounded flex items-center justify-center">
+                                    <ImageIcon size={20} className="text-[#9DA5BC] dark:text-[#888888]" />
+                                  </div>
+                                )}
+                              </td>
+                              <td className="px-4 py-4 text-sm text-[#5D667E] dark:text-[#B0B0B0]">
+                                {product.barcode}
+                              </td>
+                              <td className="px-4 py-4">
+                                <div className="text-sm font-medium text-[#1F2739] dark:text-[#FFFFFF]">
+                                  {product.name}
+                                </div>
+                                {product.description && (
+                                  <div className="text-xs text-[#9DA5BC] dark:text-[#888888] mt-1">
+                                    {product.description}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="px-4 py-4 text-sm text-[#5D667E] dark:text-[#B0B0B0]">
+                                {product.category || "-"}
+                              </td>
+                              <td className="px-4 py-4 text-sm font-medium text-[#1F2739] dark:text-[#FFFFFF] text-right">
+                                ${parseFloat(product.price).toFixed(2)}
+                              </td>
+                              <td className="px-4 py-4 text-sm text-[#1F2739] dark:text-[#FFFFFF] text-right">
+                                {product.stock_quantity}
+                              </td>
+                              <td className="px-4 py-4">
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    onClick={() => openEditModal(product)}
+                                    className="p-2 bg-[#E9F6F1] dark:bg-[#0C8657]/20 border border-[#84D3A8] dark:border-[#22C55E]/30 text-[#0C8657] dark:text-[#22C55E] rounded-lg hover:bg-[#84D3A8] dark:hover:bg-[#22C55E] hover:text-white transition-colors"
+                                  >
+                                    <Pencil size={14} />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDelete(product.id)}
+                                    className="p-2 bg-[#FEF2F2] dark:bg-[#EF4444]/20 border border-[#FCA5A5] dark:border-[#EF4444]/30 text-[#E95D5D] dark:text-[#EF4444] rounded-lg hover:bg-[#FCA5A5] dark:hover:bg-[#EF4444] hover:text-white transition-colors"
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Custom Video Element for Camera Scanner */}
+              {/* Camera controls */}
+              {scanMode === "search" && (
+                <div className="my-6 p-6 bg-[#0C8657]/5 border-2 border-dashed border-[#0C8657]/30 rounded-2xl animate-in fade-in zoom-in duration-300">
+                  <div className="flex flex-col md:flex-row gap-6 items-center">
+
+                    <div className="relative w-full md:w-80 bg-black rounded-xl overflow-hidden shadow-2xl ring-4 ring-white dark:ring-[#1E1E1E]">
+                      <CameraPreview ref={videoRef} />
+
+                      <div className="absolute inset-0 border-2 border-[#0C8657] m-8 rounded opacity-50 animate-pulse" />
+                      {!scannerStatus.camera && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-gray-900/90 text-white text-xs">
+                          Camera Offline
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex-1 space-y-3 text-center md:text-left">
+                      <h3 className="text-[#0C8657] font-bold flex items-center gap-2 justify-center md:justify-start">
+                        <ScanLine size={20} /> Point Camera at Barcode
+                      </h3>
+                      <p className="text-sm text-gray-500 max-w-xs">Scan an item to instantly filter your inventory list.</p>
+                      <div className="flex gap-2 justify-center md:justify-start">
+                        {!scannerStatus.camera ? (
+                          <button onClick={handleStartCamera} className="px-4 py-2 bg-[#0C8657] text-white rounded-lg text-sm font-bold">Start Camera</button>
+                        ) : (
+                          <button onClick={handleStopCamera} className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-bold">Stop Camera</button>
+                        )}
+                        <button onClick={() => setScanMode("idle")} className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg text-sm">Cancel</button>
+                      </div>
+                    </div>
                   </div>
                 </div>
-
-              </div>
-            </div>
+              )}
+              
+            </>
           )}
-
         </main>
       </div>
 
