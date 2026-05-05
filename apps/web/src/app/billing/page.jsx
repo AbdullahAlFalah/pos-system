@@ -7,6 +7,7 @@ import {
   Barcode as BarcodeIcon,
   DollarSign,
   Menu,
+  Loader2,
 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { apiClient } from "@/utils/apiClient";
@@ -326,29 +327,51 @@ export default function BillingPage() {
                     </div>
 
                     {/* Product List */}
-                    <div className="max-h-[500px] overflow-y-auto space-y-2">
-                      {filteredProducts.map(product => (
-                        <div
-                          key={product.id}
-                          onClick={() => addToCart(product)}
-                          className="flex items-center justify-between p-3 border border-[#E4E8EE] dark:border-[#333333] rounded-lg hover:bg-[#F7FAFC] dark:hover:bg-[#262626] cursor-pointer transition-colors"
-                        >
-                          <div className="flex-1">
-                            <h4 className="font-medium text-[#1F2739] dark:text-[#FFFFFF]">
-                              {product.name}
-                            </h4>
-                            <p className="text-sm text-[#5D667E] dark:text-[#B0B0B0]">
-                              {product.barcode} • Stock: {product.stock_quantity}
-                            </p>
+                    {loading ? (
+                      <div className="flex items-center justify-center py-12">
+                        <Loader2
+                          size={48}
+                          className="text-[#0C8657] dark:text-[#22C55E] animate-spin"
+                        />
+                      </div>
+                    ) : filteredProducts.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center py-12 text-center">
+                        <BarcodeIcon
+                          size={48}
+                          className="text-[#9DA5BC] dark:text-[#888888] mb-4"
+                        />
+                        <h4 className="text-lg font-medium text-[#1F2739] dark:text-[#FFFFFF] mb-2">
+                          No items yet
+                        </h4>
+                        <p className="text-[#5D667E] dark:text-[#B0B0B0] text-sm">
+                          Add your first item to see it here
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="max-h-[500px] overflow-y-auto space-y-2">
+                        {filteredProducts.map(product => (
+                          <div
+                            key={product.id}
+                            onClick={() => addToCart(product)}
+                            className="flex items-center justify-between p-3 border border-[#E4E8EE] dark:border-[#333333] rounded-lg hover:bg-[#F7FAFC] dark:hover:bg-[#262626] cursor-pointer transition-colors"
+                          >
+                            <div className="flex-1">
+                              <h4 className="font-medium text-[#1F2739] dark:text-[#FFFFFF]">
+                                {product.name}
+                              </h4>
+                              <p className="text-sm text-[#5D667E] dark:text-[#B0B0B0]">
+                                {product.barcode} • Stock: {product.stock_quantity}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="font-semibold text-[#0C8657] dark:text-[#22C55E]">
+                                ${parseFloat(product.price).toFixed(2)}
+                              </p>
+                            </div>
                           </div>
-                          <div className="text-right">
-                            <p className="font-semibold text-[#0C8657] dark:text-[#22C55E]">
-                              ${parseFloat(product.price).toFixed(2)}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
