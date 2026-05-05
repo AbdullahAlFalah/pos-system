@@ -30,6 +30,7 @@ export default function BillingPage() {
   const [cart, setCart] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [processingPayment, setProcessingPayment] = useState(false);
@@ -74,11 +75,15 @@ export default function BillingPage() {
 
   const loadProducts = async () => {
     try {
+      setLoading(true);
       const data = await apiClient.getProducts();
       setProducts(data);
+      setError(null);
     } catch (err) {
       console.error("Error loading products:", err);
       setError("Failed to load products");
+    } finally {
+      setLoading(false);
     }
   };
 
