@@ -445,16 +445,13 @@ app.get('/api/sales', authenticateUser, async (req, res) => {
     const [sales] = await db.query(
       `SELECT s.*, GROUP_CONCAT(
         JSON_OBJECT(
-          'id', si.id,
-          'product_id', si.product_id,
-          'product_name', p.name,
+          'product_name', si.product_name,
           'quantity', si.quantity,
           'price_at_sale', si.price_at_sale
         )
       ) as items_json
        FROM sales s
        LEFT JOIN sale_items si ON s.id = si.sale_id
-       LEFT JOIN products p ON si.product_id = p.id
        WHERE s.user_id = ?
        GROUP BY s.id
        ORDER BY s.created_at DESC
@@ -555,11 +552,43 @@ app.post('/api/sales', authenticateUser, async (req, res) => {
         throw new Error(`Insufficient stock or invalid product ID: ${productId}`);
       }
 
-      // 3. Record the sale item
+      // 3. Record the sale item with a full product snapshot
+      const [productRows] = await connection.execute(
+        'SELECT name, barcode, category, description, image FROM products WHERE id = ? AND user_id = ?',
+        [productId, userId]
+      );
+
+      if (productRows.length === 0) {
+        throw new Error(`Product not found: ${productId}`);
+      }
+
+      const product = productRows[0];
+
       await connection.execute(
-        `INSERT INTO sale_items (sale_id, product_id, quantity, price_at_sale, user_id)
-         VALUES (?, ?, ?, ?, ?)`,
-        [saleId, productId, qty, price, userId]
+        `INSERT INTO sale_items (
+           sale_id,
+           product_id,
+           product_name,
+           product_barcode,
+           product_category,
+           product_description,
+           product_image,
+           quantity,
+           price_at_sale,
+           user_id
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          saleId,
+          productId,
+          product.name,
+          product.barcode,
+          product.category,
+          product.description,
+          product.image,
+          qty,
+          price,
+          userId
+        ]
       );
     }
 

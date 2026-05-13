@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router';
 import { useEffect, useState, type ReactNode, Component } from 'react';
 import './global.css';
+import { Analytics } from "@vercel/analytics/next";
 
 // Simple Error Boundary to replace the complex "SharedErrorBoundary"
 class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
@@ -40,6 +41,7 @@ export default function Root() {
         <ErrorBoundary>
           <Outlet />
         </ErrorBoundary>
+        <Analytics />
       </body>
     </html>
   );
