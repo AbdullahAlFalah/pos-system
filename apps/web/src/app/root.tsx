@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router';
+import { Links, Meta, Outlet, Scripts, ScrollRestoration } from 'react-router';
 import { useEffect, useState, type ReactNode, Component } from 'react';
 import './global.css';
 import { Analytics } from "@vercel/analytics/react";
@@ -36,11 +36,15 @@ export default function Root() {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <Meta />
+        <Links />
       </head>
       <body className="antialiased">
         <ErrorBoundary>
           <Outlet />
         </ErrorBoundary>
+        <ScrollRestoration />
+        <Scripts />
         <Analytics />
       </body>
     </html>

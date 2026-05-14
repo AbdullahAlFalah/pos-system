@@ -38,14 +38,19 @@ export default function SignInPage() {
             Sign in to your account
           </h2>
         </div>
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit} autoComplete="on">
+        <form 
+          className="mt-8 space-y-6" 
+          onSubmit={handleSubmit} 
+          autoComplete="on"
+          method="POST"
+        >
           <div className="rounded-md shadow-sm -space-y-px">
             <div>
-              <label htmlFor="email" className="sr-only">
+              <label htmlFor="email-address" className="sr-only">
                 Email address
               </label>
               <input
-                id="email"
+                id="email-address"
                 name="email"
                 type="email"
                 required
@@ -53,15 +58,15 @@ export default function SignInPage() {
                 placeholder="Email address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                autoComplete="username"
+                autoComplete="email"
               />
             </div>
             <div>
-              <label htmlFor="password" className="sr-only">
+              <label htmlFor="current-password" className="sr-only">
                 Password
               </label>
               <input
-                id="password"
+                id="current-password"
                 name="password"
                 type="password"
                 required
@@ -75,7 +80,12 @@ export default function SignInPage() {
           </div>
 
           {error && (
-            <div className="text-red-600 text-sm text-center">{error}</div>
+            <div 
+              className="text-red-600 text-sm text-center"
+              role="alert"
+            >
+              {error}
+            </div>
           )}
 
           <div>
