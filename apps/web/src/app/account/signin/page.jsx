@@ -22,8 +22,8 @@ export default function SignInPage() {
         password,
       });
 
-      // navigate("/");
-      window.location.href = "/"; // Force full page reload to update auth state
+      navigate("/");
+      // window.location.href = "/"; // Force full page reload to update auth state
     } catch (err) {
       setError(err.message || "Sign in failed");
     } finally {
@@ -48,11 +48,11 @@ export default function SignInPage() {
         >
           <div className="rounded-md shadow-sm -space-y-px">
             <div>
-              <label htmlFor="email-address" className="sr-only">
+              <label htmlFor="email" className="sr-only">
                 Email address
               </label>
               <input
-                id="email-address"
+                id="email"
                 name="email"
                 type="email"
                 required
@@ -64,11 +64,11 @@ export default function SignInPage() {
               />
             </div>
             <div>
-              <label htmlFor="current-password" className="sr-only">
+              <label htmlFor="password" className="sr-only">
                 Password
               </label>
               <input
-                id="current-password"
+                id="password"
                 name="password"
                 type="password"
                 required

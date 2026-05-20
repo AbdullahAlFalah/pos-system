@@ -48,7 +48,7 @@ export default function SignUpPage() {
           <div className="rounded-md shadow-sm -space-y-px">
             <div>
               <label htmlFor="name" className="sr-only">
-                Name
+                Full Name
               </label>
               <input
                 id="name"
@@ -63,10 +63,10 @@ export default function SignUpPage() {
             </div>
             <div>
               <label htmlFor="email" className="sr-only">
-                Email address
+                Email Address
               </label>
               <input
-                id="email-address"
+                id="email"
                 name="email"
                 type="email"
                 required
@@ -74,6 +74,7 @@ export default function SignUpPage() {
                 placeholder="Email Address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
               />
             </div>
             <div>
@@ -89,6 +90,7 @@ export default function SignUpPage() {
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                autoComplete="new-password"
               />
             </div>
           </div>
