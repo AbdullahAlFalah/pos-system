@@ -22,14 +22,25 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
   }
 }
 
+/** * LAYOUT COMPONENT
+ * This acts as the wrapper for your main content (Sidebars, Navs, etc.)
+ * Notice we removed the extra ErrorBoundary here to avoid nesting issues.
+ */
 export function Layout() {
   return (
-    <ErrorBoundary>
-      <Outlet />
-    </ErrorBoundary>
+    <div className="app-layout-wrapper">
+      {/* You can add a Navbar or Sidebar here if needed */}
+      <main>
+        <Outlet />
+      </main>
+    </div>
   );
 }
 
+/** * ROOT COMPONENT
+ * This is the physical HTML document. 
+ * Analytics and Scripts MUST live here, outside of the UI-specific Outlet.
+ */
 export default function Root() {
   return (
     <html lang="en">
@@ -41,10 +52,19 @@ export default function Root() {
       </head>
       <body className="antialiased">
         <ErrorBoundary>
+          {/* This is the ONLY Outlet in Root. 
+            It will render either the Layout or the SignInPage 
+            depending on your routes.tsx config.
+          */}
           <Outlet />
         </ErrorBoundary>
+
         <ScrollRestoration />
         <Scripts />
+
+        {/* Analytics is placed after Scripts to ensure the 
+          hydration process doesn't block the tracking pixel.
+        */}
         <Analytics />
       </body>
     </html>

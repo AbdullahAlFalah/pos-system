@@ -8,6 +8,8 @@ import SignUpPage from './account/signup/page';
 import NotFound from './not-found/page';
 
 export default [
+
+  // 1. Protected/Main Application Routes (Wrapped in Layout)
   {
     path: '/',
     element: <Layout />,
@@ -16,11 +18,22 @@ export default [
       { path: 'inventory', element: <InventoryPage /> },
       { path: 'billing', element: <BillingPage /> },
       { path: 'sales', element: <SalesPage /> },
-      { path: 'account/signin', element: <SignInPage /> },
-      { path: 'account/signup', element: <SignUpPage /> },
-
-      // Catch-all route here
-      { path: '*', element: <NotFound /> },
     ],
+  },
+
+  // 2. Auth Routes (Standalone — completely bypasses the dashboard Layout)
+  {
+    path: 'account/signin',
+    element: <SignInPage />,
+  },
+  {
+    path: 'account/signup',
+    element: <SignUpPage />,
+  },
+
+  // 3. Global Catch-all route here for "Not Found" page
+  {
+    path: '*',
+    element: <NotFound />,
   },
 ];

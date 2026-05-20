@@ -22,7 +22,8 @@ export default function SignInPage() {
         password,
       });
 
-      navigate("/");
+      // navigate("/");
+      window.location.href = "/"; // Force full page reload to update auth state
     } catch (err) {
       setError(err.message || "Sign in failed");
     } finally {
@@ -38,7 +39,8 @@ export default function SignInPage() {
             Sign in to your account
           </h2>
         </div>
-        <form 
+        <form
+          name="login" 
           className="mt-8 space-y-6" 
           onSubmit={handleSubmit} 
           autoComplete="on"

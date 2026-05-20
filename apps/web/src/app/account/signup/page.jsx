@@ -40,7 +40,11 @@ export default function SignUpPage() {
             Create your account
           </h2>
         </div>
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+        <form
+          name="signup"
+          className="mt-8 space-y-6" 
+          onSubmit={handleSubmit}
+        >
           <div className="rounded-md shadow-sm -space-y-px">
             <div>
               <label htmlFor="name" className="sr-only">
@@ -62,7 +66,7 @@ export default function SignUpPage() {
                 Email address
               </label>
               <input
-                id="email"
+                id="email-address"
                 name="email"
                 type="email"
                 required
