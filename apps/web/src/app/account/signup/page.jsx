@@ -48,32 +48,31 @@ export default function SignUpPage() {
           name="signup-form"
           className="mt-8 space-y-6" 
           onSubmit={handleSubmit}
+          autoComplete="on"
         >
-          <div className="rounded-md shadow-sm -space-y-px">
+          <div className="rounded-md shadow-sm -space-y-4">
             <div>
-              <label htmlFor="name" className="sr-only">
-                Full Name
-              </label>
               <input
                 id="name"
                 name="name"
                 type="text"
                 required
+                aria-label="Full Name"
                 className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
                 placeholder="Full Name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                autoComplete="name"
               />
             </div>
+
             <div>
-              <label htmlFor="email" className="sr-only">
-                Email Address
-              </label>
               <input
                 id="email"
                 name="email"
                 type="email"
                 required
+                aria-label="Email Address"
                 className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
                 placeholder="Email Address"
                 value={email}
@@ -81,18 +80,14 @@ export default function SignUpPage() {
                 autoComplete="username" 
               />
             </div>
+
             <div>
-              <label
-                htmlFor="password"
-                className="absolute pointer-events-none select-none text-transparent bg-transparent"
-              >
-                Password
-              </label>
               <input
                 id="password"
                 name="password"
                 type="password"
                 required
+                aria-label="Password"
                 className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
                 placeholder="Password"
                 value={password}
