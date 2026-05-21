@@ -44,21 +44,17 @@ export default function SignInPage() {
           className="mt-8 space-y-6" 
           onSubmit={handleSubmit} 
           autoComplete="on"
-          method="POST"
         >
           <div className="rounded-md shadow-sm -space-y-px">
+
+            {/* Email Address */}
             <div>
-              <label 
-                htmlFor="email"
-                className="absolute pointer-events-none select-none text-transparent bg-transparent"
-              >
-                Email address
-              </label>
               <input
                 id="email"
                 name="email"
                 type="email"
                 required
+                aria-label="Email Address"
                 className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
                 placeholder="Email Address"
                 value={email}
@@ -66,18 +62,15 @@ export default function SignInPage() {
                 autoComplete="username"
               />
             </div>
+      
+            {/* Password */}
             <div>
-              <label
-                htmlFor="password"
-                className="absolute pointer-events-none select-none text-transparent bg-transparent"
-              >
-                Password
-              </label>
               <input
                 id="password"
                 name="password"
                 type="password"
                 required
+                aria-label="Password"
                 className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
                 placeholder="Password"
                 value={password}
@@ -85,6 +78,7 @@ export default function SignInPage() {
                 autoComplete="current-password"
               />
             </div>
+
           </div>
 
           {error && (
