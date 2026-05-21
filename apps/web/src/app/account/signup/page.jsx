@@ -44,56 +44,66 @@ export default function SignUpPage() {
             Create your account
           </h2>
         </div>
+
         <form
           name="signup-form"
           className="mt-8 space-y-6" 
           onSubmit={handleSubmit}
           autoComplete="on"
         >
-          <div className="rounded-md shadow-sm -space-y-4">
-            <div>
-              <input
-                id="name"
-                name="name"
-                type="text"
-                required
-                aria-label="Full Name"
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder="Full Name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                autoComplete="name"
-              />
-            </div>
+          {/* This wrapper manages the full border radius around the input stack safely */}
+          <div className="rounded-md shadow-sm border border-gray-300 divide-y divide-gray-300 overflow-hidden">
 
-            <div>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                required
-                aria-label="Email Address"
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder="Email Address"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="username" 
-              />
-            </div>
+            {/* Full Name */}
+            <div className="relative">
 
-            <div>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                required
-                aria-label="Password"
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder="Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="new-password"
-              />
+              <div>
+                <input
+                  id="name"
+                  name="name"
+                  type="text"
+                  required
+                  aria-label="Full Name"
+                  className="appearance-none block w-full px-3 py-3 border-none placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:z-10 sm:text-sm"
+                  placeholder="Full Name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  autoComplete="name"
+                />
+              </div>
+
+              {/* Email Address */}
+              <div className="relative">
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  required
+                  aria-label="Email Address"
+                  className="appearance-none block w-full px-3 py-3 border-none placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:z-10 sm:text-sm"
+                  placeholder="Email Address"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="username" 
+                />
+              </div>
+
+              {/* Password */}
+              <div className="relative">
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  required
+                  aria-label="Password"
+                  className="appearance-none block w-full px-3 py-3 border-none placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:z-10 sm:text-sm"
+                  placeholder="Password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="new-password"
+                />
+              </div>
+
             </div>
           </div>
 
