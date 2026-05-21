@@ -48,7 +48,10 @@ export default function SignInPage() {
         >
           <div className="rounded-md shadow-sm -space-y-px">
             <div>
-              <label htmlFor="email" className="sr-only">
+              <label 
+                htmlFor="email"
+                className="absolute pointer-events-none select-none text-transparent bg-transparent"
+              >
                 Email address
               </label>
               <input
@@ -60,11 +63,14 @@ export default function SignInPage() {
                 placeholder="Email Address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
+                autoComplete="username"
               />
             </div>
             <div>
-              <label htmlFor="password" className="sr-only">
+              <label
+                htmlFor="password"
+                className="absolute pointer-events-none select-none text-transparent bg-transparent"
+              >
                 Password
               </label>
               <input

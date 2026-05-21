@@ -45,7 +45,7 @@ export default function SignUpPage() {
           </h2>
         </div>
         <form
-          name="signup"
+          name="signup-form"
           className="mt-8 space-y-6" 
           onSubmit={handleSubmit}
         >
@@ -78,11 +78,14 @@ export default function SignUpPage() {
                 placeholder="Email Address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
+                autoComplete="username" 
               />
             </div>
             <div>
-              <label htmlFor="password" className="sr-only">
+              <label
+                htmlFor="password"
+                className="absolute pointer-events-none select-none text-transparent bg-transparent"
+              >
                 Password
               </label>
               <input
