@@ -29,7 +29,7 @@ export default function SignUpPage() {
       setTimeout(() => {
         // navigate("/");
         window.location.href = "/"; // replace ensures the browser treats this transition like a successful destination landing
-      }, 500); // 500 ms delay to allow password manager prompt to appear
+      }, 100); // 100 ms delay to allow password manager prompt to appear
     } catch (err) {
       setError(err.message || "Sign up failed");
     } finally {
