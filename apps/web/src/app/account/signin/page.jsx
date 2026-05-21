@@ -23,7 +23,7 @@ export default function SignInPage() {
       });
 
       navigate("/");
-      // window.location.href = "/"; // Force full page reload to update auth state
+      // window.location.href = "/"; // replace ensures the browser treats this transition like a successful destination landing
     } catch (err) {
       setError(err.message || "Sign in failed");
     } finally {

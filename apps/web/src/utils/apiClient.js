@@ -1,6 +1,6 @@
 // Backend API base URL - change this to your deployed backend URL
 const API_BASE_URL = import.meta.env.VITE_API_URL;
-console.log('API Base URL:', API_BASE_URL); // Debug log
+// console.log('API Base URL:', API_BASE_URL); // Debug log
 
 class ApiClient {
   constructor() {

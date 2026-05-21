@@ -27,8 +27,9 @@ export default function SignUpPage() {
       // This keeps the DOM active just long enough for Chrome/Safari/1Password
       // to prompt "Would you like to save this password?"
       setTimeout(() => {
-        navigate("/");
-      }, 200); // 200 ms delay to allow password manager prompt to appear
+        // navigate("/");
+        window.location.href = "/"; // replace ensures the browser treats this transition like a successful destination landing
+      }, 500); // 500 ms delay to allow password manager prompt to appear
     } catch (err) {
       setError(err.message || "Sign up failed");
     } finally {
