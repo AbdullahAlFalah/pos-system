@@ -3,7 +3,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
-import mysql from 'mysql2/promise';
+// import mysql from 'mysql2/promise'; (Legacy MySQL connection, commented out for PostgreSQL migration)
+import { verifyDbConnection } from './db/index.js';
 import { hash, verify } from '@node-rs/argon2';
 import { serializeError } from 'serialize-error';
 import crypto from 'crypto';
@@ -46,29 +47,37 @@ function sanitize(str) {
   return str.toString().trim();
 }
 
-// Database connection
-const dbConfig = {
-  host: process.env.DB_HOST,
-  port: process.env.DB_PORT,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME,
-  ssl: process.env.DB_SSL_MODE === 'REQUIRED' ? {
-    rejectUnauthorized: false
-  } : false,
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0,
-  timezone: '+00:00'
-};
+// Database connection (MySQL Legacy)
+// const dbConfig = {
+//   host: process.env.DB_HOST,
+//   port: process.env.DB_PORT,
+//   user: process.env.DB_USER,
+//   password: process.env.DB_PASSWORD,
+//   database: process.env.DB_NAME,
+//   ssl: process.env.DB_SSL_MODE === 'REQUIRED' ? {
+//     rejectUnauthorized: false
+//   } : false,
+//   waitForConnections: true,
+//   connectionLimit: 10,
+//   queueLimit: 0,
+//   timezone: '+00:00'
+// };
 
-let db;
-try {
-  db = await mysql.createPool(dbConfig);
-  console.log('✅ Database connected successfully');
-} catch (error) {
-  console.error('❌ Database connection failed:', error);
-  process.exit(1);
+// let db;
+// try {
+//   db = await mysql.createPool(dbConfig);
+//   console.log('✅ Database connected successfully');
+// } catch (error) {
+//   console.error('❌ Database connection failed:', error);
+//   process.exit(1);
+// }
+
+// After starting Express (or right before listening):
+const ok = await verifyDbConnection();
+if (!ok) {
+  console.warn('[DB]:⚠️ DB connection failed. Please check your PostgreSQL configuration and ensure the database is running.');
+} else {
+  console.log('[DB]: ✅ DB connection successful. Ready to accept API requests.');
 }
 
 // Middleware
