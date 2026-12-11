@@ -28,7 +28,7 @@ jobs:
       - name: Install dependencies
         run: |
           cd apps/web
-          npm install                         # ✅ reproducible install, Vite included
+          npm ci                         # ✅ reproducible install from package-lock.json
 
       # 4️⃣ Run linting (optional)
       - name: Run linting
@@ -50,17 +50,21 @@ jobs:
 
       # 7️⃣ Verify Vercel token
       - name: Verify Vercel token
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           cd apps/web
-          npm_config_legacy_peer_deps=1 npx vercel whoami --token $VERCEL_TOKEN
+          npx vercel whoami --token "$VERCEL_TOKEN"
 
-      # 8️⃣ Deploy prebuilt build to Vercel
-      - name: Deploy to Vercel
+      # 8️⃣ Build & Deploy on Vercel
+      - name: Build & Deploy on Vercel
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
         run: |
-          npx vercel --prod --yes --token $VERCEL_TOKEN
+          cd apps/web
+          npx vercel --prod --yes --token "$VERCEL_TOKEN"
+          
