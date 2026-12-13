@@ -46,9 +46,11 @@ const client = postgres(connectionString, {
       : { rejectUnauthorized: false },
 });
 
-const db = drizzle(client, { schema });
+export { client };
 
-async function verifyDbConnection() {
+export const db = drizzle(client, { schema });
+
+export async function verifyDbConnection() {
   try {
     await client`SELECT 1`;
     console.log('[DB]: PostgreSQL connection verified');
@@ -59,13 +61,6 @@ async function verifyDbConnection() {
   }
 }
 
-async function closeDb() {
+export async function closeDb() {
   await client.end({ timeout: 2 });
 }
-
-module.exports = {
-  db,
-  client,
-  verifyDbConnection,
-  closeDb,
-};
