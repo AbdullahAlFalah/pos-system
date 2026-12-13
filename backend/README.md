@@ -5,7 +5,7 @@ Express.js backend for the Point of Sale system with user-specific data isolatio
 ## Features
 
 - 🔐 User authentication with Auth.js
-- 📊 MySQL database with Aiven cloud hosting
+- 📊 PostgreSQL database (Aiven) accessed through Drizzle ORM
 - 🛡️ Security middleware (Helmet, CORS, Rate limiting)
 - 📦 Product management API
 - 💰 Sales processing with inventory tracking
@@ -24,16 +24,18 @@ Express.js backend for the Point of Sale system with user-specific data isolatio
    cp .env.example .env
    ```
 
-   Required variables:
-   - `DB_HOST`: Your Aiven MySQL host
-   - `DB_USER`: Database username
-   - `DB_PASSWORD`: Database password
-   - `DB_NAME`: Database name
+   Required variables (PostgreSQL):
+   - `NEW_PG_DB_HOST`, `NEW_PG_DB_PORT`, `NEW_PG_DB_USER`, `NEW_PG_DB_PASSWORD`, `NEW_PG_DB_NAME`:
+     your Aiven PostgreSQL connection details (or set a single `DATABASE_URL` instead;
+     its database name must be the POS database, not Aiven's default `defaultdb`)
+   - `NEW_PG_DB_SSL_MODE` (optional): `require` (default) or `disable` for a local database
    - `AUTH_SECRET`: Random secret for JWT tokens
    - `CORS_ORIGINS`: Frontend URLs (comma-separated)
 
 3. **Database Setup:**
-   Run the database schema from `../database-schema.sql` in your Aiven MySQL instance.
+   Run `migrations/001_align_postgres_with_legacy_mysql.sql` in pgAdmin (step by step, as described in
+   the file). It adds the unique indexes, re-syncs the id sequences and sets the DECIMAL(10,2) money
+   columns. `schema_legacy.sql` is the original MySQL schema, kept for reference only.
 
 4. **Start the server:**
    ```bash

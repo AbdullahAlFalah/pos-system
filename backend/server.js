@@ -3,8 +3,10 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
-// import mysql from 'mysql2/promise'; (Legacy MySQL connection, commented out for PostgreSQL migration)
-import { verifyDbConnection } from './db/index.js';
+import { and, asc, desc, eq, gt, gte, inArray, sql } from 'drizzle-orm';
+import { db, verifyDbConnection } from './db/index.js';
+import { accounts, products, saleItems, sales, sessions, users } from './db/schema.js';
+import { timedOp } from './utils/drizzleLog.js';
 import { hash, verify } from '@node-rs/argon2';
 import { serializeError } from 'serialize-error';
 import crypto from 'crypto';
@@ -47,30 +49,49 @@ function sanitize(str) {
   return str.toString().trim();
 }
 
-// Database connection (MySQL Legacy)
-// const dbConfig = {
-//   host: process.env.DB_HOST,
-//   port: process.env.DB_PORT,
-//   user: process.env.DB_USER,
-//   password: process.env.DB_PASSWORD,
-//   database: process.env.DB_NAME,
-//   ssl: process.env.DB_SSL_MODE === 'REQUIRED' ? {
-//     rejectUnauthorized: false
-//   } : false,
-//   waitForConnections: true,
-//   connectionLimit: 10,
-//   queueLimit: 0,
-//   timezone: '+00:00'
-// };
+// ============================================
+// DATABASE HELPERS (Drizzle / PostgreSQL)
+// ============================================
+const INT4_MAX = 2147483647;
 
-// let db;
-// try {
-//   db = await mysql.createPool(dbConfig);
-//   console.log('✅ Database connected successfully');
-// } catch (error) {
-//   console.error('❌ Database connection failed:', error);
-//   process.exit(1);
-// }
+// MySQL simply found no row for an id beyond the INT range (-> 404); Postgres would throw "out of range".
+const isInt4 = (n) => Number.isSafeInteger(n) && n <= INT4_MAX;
+
+// Postgres unique_violation (replaces MySQL's ER_DUP_ENTRY). Drizzle wraps driver errors,
+// so the Postgres error code lives on error.cause.
+const isUniqueViolation = (error) => (error.cause || error).code === '23505';
+
+// MySQL compared text case-insensitively (utf8mb4_0900_ai_ci); Postgres does not.
+// Used for email / barcode / category matching, backed by the lower() unique indexes in db/schema.js.
+const ciEquals = (column, value) => sql`lower(${column}) = lower(${value})`;
+
+// DECIMAL(10,2) columns: write money as fixed 2-decimal strings.
+const money = (n) => Number(n).toFixed(2);
+
+// Drizzle returns camelCase properties; the API has always returned the snake_case column names
+// (it used SELECT *), so every product / sale response is aliased back to those keys.
+const productColumns = {
+  id: products.id,
+  barcode: products.barcode,
+  name: products.name,
+  description: products.description,
+  price: products.price,
+  stock_quantity: products.stockQuantity,
+  category: products.category,
+  user_id: products.userId,
+  created_at: products.createdAt,
+  updated_at: products.updatedAt,
+  image: products.image,
+};
+
+const saleColumns = {
+  id: sales.id,
+  total_amount: sales.totalAmount,
+  payment_method: sales.paymentMethod,
+  user_id: sales.userId,
+  created_at: sales.createdAt,
+  updated_at: sales.updatedAt,
+};
 
 // After starting Express (or right before listening):
 const ok = await verifyDbConnection();
@@ -119,27 +140,31 @@ const authenticateUser = async (req, res, next) => {
       return res.status(401).json({ error: 'Invalid token format' });
     }
 
-    const [sessions] = await db.execute(
-      'SELECT * FROM sessions WHERE sessionToken = ? AND expires > NOW()',
-      [token]
+    const sessionRows = await timedOp('auth.fetchSession', () =>
+      db
+        .select({ userId: sessions.userId })
+        .from(sessions)
+        .where(and(eq(sessions.sessionToken, token), gt(sessions.expires, sql`now()`)))
     );
 
-    if (sessions.length === 0) {
+    if (sessionRows.length === 0) {
       return res.status(401).json({ error: 'Invalid or expired token' });
     }
 
-    const session = sessions[0];
+    const session = sessionRows[0];
     
-    const [users] = await db.execute(
-      'SELECT id, email, name FROM users WHERE id = ?',
-      [session.userId]
+    const userRows = await timedOp('auth.fetchUser', () =>
+      db
+        .select({ id: users.id, email: users.email, name: users.name })
+        .from(users)
+        .where(eq(users.id, session.userId))
     );
 
-    if (users.length === 0) {
+    if (userRows.length === 0) {
       return res.status(401).json({ error: 'User not found' });
     }
 
-    req.user = users[0];
+    req.user = userRows[0];
     next();
   } catch (error) {
     console.error('Auth middleware error:', error);
@@ -159,27 +184,32 @@ app.get('/api/products', authenticateUser, async (req, res) => {
     const { search, category } = req.query;
     const userId = req.user.id;
 
-    let query = "SELECT * FROM products WHERE user_id = ?";
-    const values = [userId];
+    const conditions = [eq(products.userId, userId)];
 
     if (search) {
       const sanitizedSearch = sanitize(search);
-      query += " AND (LOWER(name) LIKE LOWER(?) OR LOWER(barcode) LIKE LOWER(?))";
-      values.push(`%${sanitizedSearch}%`, `%${sanitizedSearch}%`);
+      const pattern = `%${sanitizedSearch}%`;
+      conditions.push(
+        sql`(lower(${products.name}) LIKE lower(${pattern}) OR lower(${products.barcode}) LIKE lower(${pattern}))`
+      );
     }
 
     if (category) {
       const sanitizedCategory = sanitize(category);
       if (validate('category', sanitizedCategory, VALIDATION.category)) {
-        query += " AND category = ?";
-        values.push(sanitizedCategory);
+        conditions.push(ciEquals(products.category, sanitizedCategory));
       }
     }
 
-    query += " ORDER BY name ASC";
-
-    const [products] = await db.execute(query, values);
-    res.json(products);
+    // lower(name) keeps MySQL's case-insensitive ordering ("apple" before "Banana")
+    const productRows = await timedOp('getProducts.fetchProducts', () =>
+      db
+        .select(productColumns)
+        .from(products)
+        .where(and(...conditions))
+        .orderBy(sql`lower(${products.name}) ASC`, asc(products.id))
+    );
+    res.json(productRows);
   } catch (error) {
     console.error('Error fetching products:', error);
     res.status(500).json({ error: 'Failed to fetch products' });
@@ -234,30 +264,29 @@ app.post('/api/products', authenticateUser, async (req, res) => {
       }
     }
 
-    const [result] = await db.execute(
-      `INSERT INTO products (barcode, name, description, price, stock_quantity, category, image, user_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        sanitize(barcode),
-        sanitize(name),
-        sanitize(description) || null,
-        parseFloat(price),
-        parseInt(stock_quantity) || 0,
-        sanitize(category) || null,
-        sanitize(image) || null,
-        userId
-      ]
+    // .returning() replaces MySQL's insertId + the follow-up SELECT
+    const [createdProduct] = await timedOp('createProduct.insertProduct', () =>
+      db
+        .insert(products)
+        .values({
+          barcode: sanitize(barcode),
+          name: sanitize(name),
+          description: sanitize(description) || null,
+          price: money(parseFloat(price)),
+          stockQuantity: parseInt(stock_quantity) || 0,
+          category: sanitize(category) || null,
+          image: sanitize(image) || null,
+          userId,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .returning(productColumns)
     );
 
-    const [products] = await db.execute(
-      'SELECT * FROM products WHERE id = ? AND user_id = ?',
-      [result.insertId, userId]
-    );
-
-    res.status(201).json(products[0]);
+    res.status(201).json(createdProduct);
   } catch (error) {
     console.error('Error creating product:', error);
-    if (error.code === 'ER_DUP_ENTRY') {
+    if (isUniqueViolation(error)) {
       return res.status(409).json({ error: 'Product with this barcode already exists' });
     }
     res.status(500).json({ error: 'Failed to create product' });
@@ -273,16 +302,23 @@ app.get('/api/products/:id', authenticateUser, async (req, res) => {
       return res.status(400).json({ error: 'Invalid product ID' });
     }
 
-    const [products] = await db.execute(
-      'SELECT * FROM products WHERE id = ? AND user_id = ?',
-      [parseInt(id), userId]
-    );
-
-    if (products.length === 0) {
+    const productId = parseInt(id);
+    if (!isInt4(productId)) {
       return res.status(404).json({ error: 'Product not found' });
     }
 
-    res.json(products[0]);
+    const productRows = await timedOp('getProduct.fetchProduct', () =>
+      db
+        .select(productColumns)
+        .from(products)
+        .where(and(eq(products.id, productId), eq(products.userId, userId)))
+    );
+
+    if (productRows.length === 0) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    res.json(productRows[0]);
   } catch (error) {
     console.error('Error fetching product:', error);
     res.status(500).json({ error: 'Failed to fetch product' });
@@ -299,52 +335,46 @@ app.put('/api/products/:id', authenticateUser, async (req, res) => {
       return res.status(400).json({ error: 'Invalid product ID' });
     }
 
-    const updates = [];
-    const values = [];
+    // Only the fields present in the request body are updated
+    const updates = {};
 
     if (body.barcode !== undefined) {
       if (!validate('barcode', body.barcode, VALIDATION.barcode)) {
         return res.status(400).json({ error: 'Invalid barcode format' });
       }
-      updates.push('barcode = ?');
-      values.push(sanitize(body.barcode));
+      updates.barcode = sanitize(body.barcode);
     }
 
     if (body.name !== undefined) {
       if (!validate('productName', body.name, VALIDATION.productName)) {
         return res.status(400).json({ error: 'Invalid product name' });
       }
-      updates.push('name = ?');
-      values.push(sanitize(body.name));
+      updates.name = sanitize(body.name);
     }
 
     if (body.description !== undefined) {
-      updates.push('description = ?');
-      values.push(sanitize(body.description));
+      updates.description = sanitize(body.description);
     }
 
     if (body.price !== undefined) {
       if (!validate('price', body.price, VALIDATION.price)) {
         return res.status(400).json({ error: 'Invalid price format' });
       }
-      updates.push('price = ?');
-      values.push(parseFloat(body.price));
+      updates.price = money(parseFloat(body.price));
     }
 
     if (body.stock_quantity !== undefined) {
       if (!validate('quantity', body.stock_quantity, VALIDATION.quantity)) {
         return res.status(400).json({ error: 'Invalid stock quantity' });
       }
-      updates.push('stock_quantity = ?');
-      values.push(parseInt(body.stock_quantity));
+      updates.stockQuantity = parseInt(body.stock_quantity);
     }
 
     if (body.category !== undefined) {
       if (body.category && !validate('category', body.category, VALIDATION.category)) {
         return res.status(400).json({ error: 'Invalid category format' });
       }
-      updates.push('category = ?');
-      values.push(sanitize(body.category));
+      updates.category = sanitize(body.category);
     }
 
     // Add image support
@@ -361,31 +391,34 @@ app.put('/api/products/:id', authenticateUser, async (req, res) => {
           });
         }
       }
-      updates.push('image = ?');
-      values.push(body.image || null);
+      updates.image = body.image || null;
     }
 
-    if (updates.length === 0) {
+    if (Object.keys(updates).length === 0) {
       return res.status(400).json({ error: 'No fields to update' });
     }
 
-    updates.push('updated_at = NOW()');
-    values.push(parseInt(id));
-    values.push(userId);
+    updates.updatedAt = sql`now()`;
 
-    const query = `UPDATE products SET ${updates.join(', ')} WHERE id = ? AND user_id = ?`;
-    const [result] = await db.execute(query, values);
-
-    if (result.affectedRows === 0) {
+    const productId = parseInt(id);
+    if (!isInt4(productId)) {
       return res.status(404).json({ error: 'Product not found' });
     }
 
-    const [products] = await db.execute(
-      'SELECT * FROM products WHERE id = ? AND user_id = ?',
-      [parseInt(id), userId]
+    // .returning() replaces affectedRows + the follow-up SELECT: no row back = not found for this user
+    const updatedRows = await timedOp('updateProduct.updateProduct', () =>
+      db
+        .update(products)
+        .set(updates)
+        .where(and(eq(products.id, productId), eq(products.userId, userId)))
+        .returning(productColumns)
     );
 
-    res.json(products[0]);
+    if (updatedRows.length === 0) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    res.json(updatedRows[0]);
   } catch (error) {
     console.error('Error updating product:', error);
     res.status(500).json({ error: 'Failed to update product' });
@@ -401,12 +434,20 @@ app.delete('/api/products/:id', authenticateUser, async (req, res) => {
       return res.status(400).json({ error: 'Invalid product ID' });
     }
 
-    const [result] = await db.execute(
-      'DELETE FROM products WHERE id = ? AND user_id = ?',
-      [parseInt(id), userId]
+    const productId = parseInt(id);
+    if (!isInt4(productId)) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    // .returning() replaces affectedRows
+    const deletedRows = await timedOp('deleteProduct.deleteProduct', () =>
+      db
+        .delete(products)
+        .where(and(eq(products.id, productId), eq(products.userId, userId)))
+        .returning({ id: products.id })
     );
 
-    if (result.affectedRows === 0) {
+    if (deletedRows.length === 0) {
       return res.status(404).json({ error: 'Product not found' });
     }
 
@@ -426,16 +467,18 @@ app.get('/api/products/barcode/:code', authenticateUser, async (req, res) => {
       return res.status(400).json({ error: 'Invalid barcode format' });
     }
 
-    const [products] = await db.execute(
-      'SELECT * FROM products WHERE barcode = ? AND user_id = ?',
-      [sanitize(code), userId]
+    const productRows = await timedOp('getProductByBarcode.fetchProduct', () =>
+      db
+        .select(productColumns)
+        .from(products)
+        .where(and(ciEquals(products.barcode, sanitize(code)), eq(products.userId, userId)))
     );
 
-    if (products.length === 0) {
+    if (productRows.length === 0) {
       return res.status(404).json({ error: 'Product not found' });
     }
 
-    res.json(products[0]);
+    res.json(productRows[0]);
   } catch (error) {
     console.error('Error fetching product by barcode:', error);
     res.status(500).json({ error: 'Failed to fetch product' });
@@ -450,37 +493,57 @@ app.get('/api/sales', authenticateUser, async (req, res) => {
     const limit = parseInt(req.query.limit, 10) || 50;
     const offset = parseInt(req.query.offset, 10) || 0;
 
-    // Use .query instead of .execute for LIMIT/OFFSET compatibility
-    const [sales] = await db.query(
-      `SELECT s.*, GROUP_CONCAT(
-        JSON_OBJECT(
-          'product_name', si.product_name,
-          'quantity', si.quantity,
-          'price_at_sale', si.price_at_sale
-        )
-      ) as items_json
-       FROM sales s
-       LEFT JOIN sale_items si ON s.id = si.sale_id
-       WHERE s.user_id = ?
-       GROUP BY s.id
-       ORDER BY s.created_at DESC
-       LIMIT ? OFFSET ?`,
-      [userId, limit, offset]
+    // MySQL rejected a negative LIMIT/OFFSET (-> 500). Drizzle would silently DROP a negative limit and
+    // return every sale, so reject it explicitly to keep the old behavior.
+    if (limit < 0 || offset < 0) {
+      throw new Error('limit and offset must not be negative');
+    }
+
+    const saleRows = await timedOp('getSales.fetchSales', () =>
+      db
+        .select(saleColumns)
+        .from(sales)
+        .where(eq(sales.userId, userId))
+        .orderBy(sql`${sales.createdAt} DESC NULLS LAST`, desc(sales.id))
+        .limit(limit)
+        .offset(offset)
     );
 
-    const formattedSales = sales.map(sale => {
-      let items = [];
-      if (sale.items_json) {
-        try {
-          // Wrap the comma-separated objects in brackets to form a valid array
-          items = JSON.parse(`[${sale.items_json}]`);
-        } catch (e) {
-          console.error("JSON Parse Error for sale items:", e);
-          items = [];
-        }
-      }
+    // Items for the page of sales, in insertion order (replaces MySQL's GROUP_CONCAT(JSON_OBJECT(...)))
+    const itemRows = saleRows.length === 0 ? [] : await timedOp('getSales.fetchItems', () =>
+      db
+        .select({
+          saleId: saleItems.saleId,
+          productName: saleItems.productName,
+          quantity: saleItems.quantity,
+          priceAtSale: saleItems.priceAtSale,
+        })
+        .from(saleItems)
+        .where(inArray(saleItems.saleId, saleRows.map(sale => sale.id)))
+        .orderBy(asc(saleItems.id))
+    );
+
+    const itemsBySale = new Map();
+    for (const row of itemRows) {
+      if (!itemsBySale.has(row.saleId)) itemsBySale.set(row.saleId, []);
+      // Key order matches MySQL's JSON_OBJECT, which sorts keys by length: quantity, product_name, price_at_sale
+      itemsBySale.get(row.saleId).push({
+        quantity: row.quantity,
+        product_name: row.productName,
+        price_at_sale: Number(row.priceAtSale),
+      });
+    }
+
+    const formattedSales = saleRows.map(sale => {
+      const items = itemsBySale.get(sale.id) || [];
+      // items_json is kept for response-shape compatibility: same text MySQL's JSON_OBJECT/GROUP_CONCAT produced
+      // (but no longer truncated at group_concat_max_len = 1024 characters)
+      const items_json = items.length === 0 ? null : items
+        .map(item => `{"quantity": ${item.quantity}, "product_name": ${JSON.stringify(item.product_name)}, "price_at_sale": ${money(item.price_at_sale)}}`)
+        .join(',');
       return {
         ...sale,
+        items_json,
         items
       };
     });
@@ -493,8 +556,6 @@ app.get('/api/sales', authenticateUser, async (req, res) => {
 });
 
 app.post('/api/sales', authenticateUser, async (req, res) => {
-
-  const connection = await db.getConnection(); // Get a dedicated connection for the transaction
 
   try {
     const { items, payment_method } = req.body;
@@ -529,79 +590,83 @@ app.post('/api/sales', authenticateUser, async (req, res) => {
       total += parseFloat(item.price) * parseInt(item.quantity);
     }
 
-    await connection.beginTransaction();
+    // The whole sale is one transaction: any thrown error rolls everything back automatically
+    const saleId = await db.transaction(async (tx) => {
 
-    // 1. Create the main sale record
-    const [saleResult] = await connection.execute(
-      `INSERT INTO sales (total_amount, payment_method, user_id, created_at)
-       VALUES (?, ?, ?, NOW())`,
-      [total, payment_method, userId]
-    );
-    const saleId = saleResult.insertId;
-    console.log(`DEBUG: Created sale with ID: ${saleId} for User ID: ${userId}`);
-
-    // 2. Process items atomically
-    for (const item of items) {
-      const productId = parseInt(item.product_id);
-      const qty = parseInt(item.quantity);
-      const price = parseFloat(item.price);
-
-      console.log(`DEBUG: Processing item - Product ID: ${productId}, Quantity: ${qty}, Price: ${price}`);
-
-      // ATOMIC UPDATE: Only updates if stock is sufficient and belongs to the user
-      const [updateResult] = await connection.execute(
-        `UPDATE products 
-         SET stock_quantity = stock_quantity - ? 
-         WHERE id = ? AND user_id = ? AND stock_quantity >= ?`,
-        [qty, productId, userId, qty]
+      // 1. Create the main sale record
+      const [sale] = await timedOp('createSale.insertSale', () =>
+        tx
+          .insert(sales)
+          .values({
+            totalAmount: money(total),
+            paymentMethod: payment_method,
+            userId,
+            createdAt: sql`now()`,
+            updatedAt: sql`now()`,
+          })
+          .returning({ id: sales.id })
       );
+      console.log(`DEBUG: Created sale with ID: ${sale.id} for User ID: ${userId}`);
 
-      // If affectedRows is 0, either the product doesn't exist or stock is too low
-      if (updateResult.affectedRows === 0) {
-        throw new Error(`Insufficient stock or invalid product ID: ${productId}`);
+      // 2. Process items atomically
+      for (const item of items) {
+        const productId = parseInt(item.product_id);
+        const qty = parseInt(item.quantity);
+        const price = parseFloat(item.price);
+
+        console.log(`DEBUG: Processing item - Product ID: ${productId}, Quantity: ${qty}, Price: ${price}`);
+
+        // ATOMIC UPDATE: Only updates if stock is sufficient and belongs to the user.
+        // .returning() hands back the product snapshot from the same statement
+        // (replaces affectedRows + the follow-up SELECT).
+        const updatedProducts = await timedOp('createSale.deductStock', () =>
+          tx
+            .update(products)
+            .set({ stockQuantity: sql`${products.stockQuantity} - ${qty}` })
+            .where(and(
+              eq(products.id, productId),
+              eq(products.userId, userId),
+              gte(products.stockQuantity, qty)
+            ))
+            .returning({
+              name: products.name,
+              barcode: products.barcode,
+              category: products.category,
+              description: products.description,
+              image: products.image,
+            })
+        );
+
+        // No row back: either the product doesn't exist or stock is too low
+        if (updatedProducts.length === 0) {
+          throw new Error(`Insufficient stock or invalid product ID: ${productId}`);
+        }
+
+        // 3. Record the sale item with a full product snapshot
+        const product = updatedProducts[0];
+
+        await timedOp('createSale.insertSaleItem', () =>
+          tx
+            .insert(saleItems)
+            .values({
+              saleId: sale.id,
+              productId,
+              productName: product.name,
+              productBarcode: product.barcode,
+              productCategory: product.category,
+              productDescription: product.description,
+              productImage: product.image,
+              quantity: qty,
+              priceAtSale: money(price),
+              userId,
+              createdAt: sql`now()`,
+            })
+            .returning({ id: saleItems.id })
+        );
       }
 
-      // 3. Record the sale item with a full product snapshot
-      const [productRows] = await connection.execute(
-        'SELECT name, barcode, category, description, image FROM products WHERE id = ? AND user_id = ?',
-        [productId, userId]
-      );
-
-      if (productRows.length === 0) {
-        throw new Error(`Product not found: ${productId}`);
-      }
-
-      const product = productRows[0];
-
-      await connection.execute(
-        `INSERT INTO sale_items (
-           sale_id,
-           product_id,
-           product_name,
-           product_barcode,
-           product_category,
-           product_description,
-           product_image,
-           quantity,
-           price_at_sale,
-           user_id
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          saleId,
-          productId,
-          product.name,
-          product.barcode,
-          product.category,
-          product.description,
-          product.image,
-          qty,
-          price,
-          userId
-        ]
-      );
-    }
-
-    await connection.commit();
+      return sale.id;
+    });
 
     res.status(201).json({
       id: saleId,
@@ -610,11 +675,9 @@ app.post('/api/sales', authenticateUser, async (req, res) => {
     });
 
   } catch (error) {
-    if (connection) await connection.rollback(); // Undo everything if any step fails
+    // db.transaction has already rolled everything back by the time we get here
     console.error('Error creating sale:', error);
     res.status(500).json({ error: 'Failed to create sale' });
-  } finally {
-    if (connection) connection.release();
   }
 });
 
@@ -622,8 +685,6 @@ app.post('/api/sales', authenticateUser, async (req, res) => {
 // AUTH ROUTES WITH VALIDATION
 // ============================================
 app.post('/api/auth/callback/credentials-signin', async (req, res) => {
-
-  const connection = await db.getConnection(); // Get a dedicated connection for the transaction
 
   try {
     const { email, password } = req.body;
@@ -639,17 +700,16 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
 
     const sanitizedEmail = sanitize(email);
 
-    // 1. Fetch user directly
-    const [users] = await connection.execute(
-      'SELECT * FROM users WHERE email = ?',
-      [sanitizedEmail]
+    // 1. Fetch user directly (case-insensitive email match, as MySQL did)
+    const userRows = await timedOp('signin.fetchUser', () =>
+      db.select().from(users).where(ciEquals(users.email, sanitizedEmail))
     );
 
-    if (users.length === 0) {
+    if (userRows.length === 0) {
       console.log(`DEBUG: User not found for email: ${sanitizedEmail}`);
       return res.status(401).json({ error: 'User not found: Invalid Email!' });
     }
-    const user = users[0];
+    const user = userRows[0];
 
     // Password Integrity Check
     if (!user.password) {
@@ -672,21 +732,30 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
     }
 
     // 3. Atomic Session Creation
-    await connection.beginTransaction();
-
-    // Optional: Delete existing sessions for this user to ensure only one active session
-    await connection.execute('DELETE FROM sessions WHERE userId = ?', [user.id]);
-
     const sessionId = crypto.randomBytes(16).toString('hex'); // Generate a unique ID
     const sessionToken = crypto.randomBytes(32).toString('hex');
     const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-    await connection.execute(
-      'INSERT INTO sessions (id, sessionToken, userId, expires) VALUES (?, ?, ?, ?)',
-      [sessionId, sessionToken, user.id, expires]
-    );
+    await db.transaction(async (tx) => {
+      // Optional: Delete existing sessions for this user to ensure only one active session
+      await timedOp('signin.deleteOldSessions', () =>
+        tx.delete(sessions).where(eq(sessions.userId, user.id)).returning({ id: sessions.id })
+      );
 
-    await connection.commit(); // Commit all changes at once
+      await timedOp('signin.insertSession', () =>
+        tx
+          .insert(sessions)
+          .values({
+            id: sessionId,
+            sessionToken,
+            userId: user.id,
+            expires,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .returning({ id: sessions.id })
+      );
+    });
 
     res.json({
       user: {
@@ -697,17 +766,13 @@ app.post('/api/auth/callback/credentials-signin', async (req, res) => {
       sessionToken
     });
   } catch (error) {
-    if (connection) await connection.rollback(); // Undo everything if any step fails
+    // db.transaction has already rolled back by the time we get here
     console.error('Signin error:', error);
     res.status(500).json({ error: 'Sign in failed' });
-  } finally {
-    if (connection) connection.release(); // Always release the connection back to the pool
   }
 });
 
 app.post('/api/auth/callback/credentials-signup', async (req, res) => {
-
-  const connection = await db.getConnection(); // Get a dedicated connection for the transaction
 
   try {
     const { email, password, name } = req.body;
@@ -734,62 +799,97 @@ app.post('/api/auth/callback/credentials-signup', async (req, res) => {
     const sanitizedEmail = sanitize(email);
     const sanitizedName = sanitize(name);
 
-    await connection.beginTransaction(); // Start Transaction
+    // User + account + session are created together or not at all.
+    // Early returns below write nothing, so committing the (empty) transaction equals a rollback.
+    const outcome = await db.transaction(async (tx) => {
 
-    // 1. Check existing user
-    const [existingUsers] = await connection.execute(
-      'SELECT * FROM users WHERE email = ?',
-      [sanitizedEmail]
-    );
+      // 1. Check existing user (case-insensitive email match, as MySQL did)
+      const existingUsers = await timedOp('signup.checkExistingUser', () =>
+        tx.select({ id: users.id }).from(users).where(ciEquals(users.email, sanitizedEmail))
+      );
 
-    if (existingUsers.length > 0) {
+      if (existingUsers.length > 0) {
+        return { status: 409, body: { error: 'User already exists' } };
+      }
+
+      // 2. Insert User
+      const userId = crypto.randomBytes(16).toString('hex');
+      const hashedPassword = await hash(password, {
+        memoryCost: 19456,
+        timeCost: 2,
+        outputLen: 32,
+        parallelism: 1
+      });
+      await timedOp('signup.insertUser', () =>
+        tx
+          .insert(users)
+          .values({
+            id: userId,
+            name: sanitizedName,
+            email: sanitizedEmail,
+            password: hashedPassword,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .returning({ id: users.id })
+      );
+
+      // 3. Insert Account
+      await timedOp('signup.insertAccount', () =>
+        tx
+          .insert(accounts)
+          .values({
+            id: crypto.randomBytes(16).toString('hex'),
+            userId,
+            type: 'credentials',
+            provider: 'credentials',
+            providerAccountId: sanitizedEmail,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .returning({ id: accounts.id })
+      );
+
+      // 4. Create Session
+      const sessionId = crypto.randomBytes(16).toString('hex'); // Generate a unique ID
+      const sessionToken = crypto.randomBytes(32).toString('hex');
+      const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      await timedOp('signup.insertSession', () =>
+        tx
+          .insert(sessions)
+          .values({
+            id: sessionId,
+            sessionToken,
+            userId,
+            expires,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .returning({ id: sessions.id })
+      );
+
+      return {
+        status: 201,
+        body: {
+          user: {
+            id: userId,
+            email: sanitizedEmail,
+            name: sanitizedName,
+          },
+          sessionToken
+        }
+      };
+    });
+
+    res.status(outcome.status).json(outcome.body);
+  } catch (error) {
+    // db.transaction has already rolled back by the time we get here
+    console.error('Signup error:', error);
+    // Two simultaneous sign-ups with the same email: the unique index rejects the second one
+    if (isUniqueViolation(error)) {
       return res.status(409).json({ error: 'User already exists' });
     }
-
-    // 2. Insert User
-    const userId = crypto.randomBytes(16).toString('hex');
-    const hashedPassword = await hash(password, {
-      memoryCost: 19456,
-      timeCost: 2,
-      outputLen: 32,
-      parallelism: 1
-    });
-    await connection.execute(
-      'INSERT INTO users (id, name, email, password) VALUES (?, ?, ?, ?)',
-      [userId, sanitizedName, sanitizedEmail, hashedPassword]
-    );
-
-    // 3. Insert Account
-    await connection.execute(
-      'INSERT INTO accounts (id, userId, type, provider, providerAccountId) VALUES (?, ?, ?, ?, ?)',
-      [crypto.randomBytes(16).toString('hex'), userId, 'credentials', 'credentials', sanitizedEmail]
-    );
-
-    // 4. Create Session
-    const sessionId = crypto.randomBytes(16).toString('hex'); // Generate a unique ID
-    const sessionToken = crypto.randomBytes(32).toString('hex');
-    const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    await connection.execute(
-      'INSERT INTO sessions (id, sessionToken, userId, expires) VALUES (?, ?, ?, ?)',
-      [sessionId, sessionToken, userId, expires]
-    );
-
-    await connection.commit(); // Commit all changes at once
-
-    res.status(201).json({
-      user: {
-        id: userId,
-        email: sanitizedEmail,
-        name: sanitizedName,
-      },
-      sessionToken
-    });
-  } catch (error) {
-    if (connection) await connection.rollback(); // Undo everything if any step fails
-    console.error('Signup error:', error);
     res.status(500).json({ error: 'Sign up failed' });
-  } finally {
-    if (connection) connection.release(); // Always release the connection back to the pool
   }
 });
 
